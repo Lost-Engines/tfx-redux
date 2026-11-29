@@ -236,14 +236,13 @@ void software_renderer::finish_points() {
   collect_points = false;
   std::stable_sort(points.begin(), points.end(), [](auto const &a, auto const &b){return a.depth > b.depth;});
   for(auto const &point : points) {
-    if(point_depth.visible(point.ray, point.depth)) point_disc(point);
+    if(point_depth.visible(point.ray, point.depth)) point_disc(point.position, point.diameter, point.colour, point.mode);
   }
   points.clear();
 }
-void software_renderer::point_disc(point_sprite const &point) {
-  int const extent{std::max(1, static_cast<int>(std::lround(point.diameter)))};
+void software_renderer::point_disc(vec2<int> const &position, int const extent, uint8_t const colour, int const mode) {
   if(extent == 1) {
-    ink(point.position.x, point.position.y, point.colour, point.mode);
+    ink(position.x, position.y, colour, mode);
     return;
   }
   double const offset{extent % 2 ? 0 : .5};
@@ -251,13 +250,13 @@ void software_renderer::point_disc(point_sprite const &point) {
   for(int y{-extent / 2}; y <= extent / 2; ++y) {
     for(int x{-extent / 2}; x <= extent / 2; ++x) {
       if((x - offset) * (x - offset) + (y - offset) * (y - offset) <= radius * radius) {
-        ink(point.position.x + x, point.position.y + y, point.colour, point.mode);
+        ink(position.x + x, position.y + y, colour, mode);
       }
     }
   }
 }
 
-void software_renderer::line(vec2d const &a, vec2d const &b, uint8_t const colour) {
+void software_renderer::line(vec2d const &a, vec2d const &b, uint8_t const colour, int const width) {
   /// Integer Bresenham segments after camera clipping
   int x{static_cast<int>(std::lround(a.x))};
   int y{static_cast<int>(std::lround(a.y))};
@@ -269,7 +268,8 @@ void software_renderer::line(vec2d const &a, vec2d const &b, uint8_t const colou
   int const sy{y < end_y ? 1 : -1};
   int error{dx - dy};
   for(;;) {
-    ink(x, y, colour, -1);
+    if(width == 1) ink(x, y, colour, -1);
+    else point_disc({x, y}, width, colour, -1);
     if(x == end_x && y == end_y) return;
     int const twice{error * 2};
     if(twice > -dy) {
@@ -283,7 +283,7 @@ void software_renderer::line(vec2d const &a, vec2d const &b, uint8_t const colou
   }
 }
 
-void software_renderer::primitive(models::primitive const &source, std::span<models::model_vertex const> const camera_vertices, camera const &source_view, std::span<uint8_t const> const texture, colour_map const *const remap, texture_overlay const overlay) {
+void software_renderer::primitive(models::primitive const &source, std::span<models::model_vertex const> const camera_vertices, camera const &source_view, std::span<uint8_t const> const texture, colour_map const *const remap, texture_overlay const overlay, bool const light_stroke) {
   auto view{source_view};
   if(output.size != vec2<int>{screen_width, screen_height} && view.projection == projection_mode::original_model) {
     double const scale{std::min(output.size.x / static_cast<double>(screen_width), output.size.y / static_cast<double>(screen_height))};
@@ -312,11 +312,12 @@ void software_renderer::primitive(models::primitive const &source, std::span<mod
           for(unsigned int col{0}; col < source.pixel_size; ++col) ink(x + static_cast<int>(col), y + static_cast<int>(row), ink_index, source.mode);
         }
       } else {
-        point_sprite const sprite{{x, y}, vec2d{point}, v.z, point_diameter(source, output.size, view.focal_distance, v.length()), ink_index, source.mode};
+        int const diameter{static_cast<int>(std::lround(point_diameter(source, output.size, view.focal_distance, v.length())))};
+        point_sprite const sprite{{x, y}, vec2d{point}, v.z, diameter, ink_index, source.mode};
         if(collect_points) {
           points.push_back(sprite);
         } else {
-          point_disc(sprite);
+          point_disc(sprite.position, diameter, ink_index, source.mode);
         }
       }
     } else {
@@ -352,7 +353,10 @@ void software_renderer::primitive(models::primitive const &source, std::span<mod
         a = interpolate(a, b, da / (da - db));
       } else if(db < 0) b = interpolate(a, b, da / (da - db));
     }
-    line(view.project(a.position, a.projection_scale), view.project(b.position, b.projection_scale), ink_index);
+    int const width{light_stroke && output.size != vec2<int>{screen_width, screen_height}
+      ? static_cast<int>(std::lround(light_diameter(1, output.size, view.focal_distance, ((a.position + b.position) * .5).length())))
+      : 1};
+    line(view.project(a.position, a.projection_scale), view.project(b.position, b.projection_scale), ink_index, width);
     return;
   }
   auto clipped{camera_vertices};

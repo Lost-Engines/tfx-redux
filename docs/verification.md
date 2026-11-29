@@ -113,8 +113,11 @@ update divisions, wider-FOV visibility, circular lights shrinking with distance,
 resolution-dependent object minima, and occlusion independent of polygon drawing
 order. Actual Eurofighter, F-117 and F-22 assemblies retain their 4K visibility
 floor at three distances, four orientations and all three LOD scales, even with
-full meshes enabled. `redux_arming_probe`
-also checks target resizing.
+full meshes enabled. The same probe renders twenty frames of each of the five
+night flak models at three camera positions and compares their pixels across
+the three LOD settings. It also checks tracer thickness and the palette colours
+of a real city tile under three draw distances. `redux_arming_probe` checks
+target resizing.
 
 `redux_hud_probe DATA_DIR [CAPTURE_DIR]` checks the vector HUD at native,
 fractional-scale and 1080p resolutions: subpixel motion, antialiased edges,

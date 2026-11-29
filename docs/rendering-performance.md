@@ -100,13 +100,19 @@ Aircraft whose full-detail meshes become very small or thin use the same floor,
 so disabling LOD cannot make a distant aircraft harder to spot than its dot.
 This substitutes only for tiny geometry; ordinary aircraft silhouettes stay intact.
 
-Lights retain the authored one/two-pixel distinction nearby. Their diameter is
-scaled by the camera lens and by `800 / hypot(800, distance)` in world units
-(800 is roughly two kilometres), approaching inverse-distance scaling without
-an unbounded glow near the camera. The distant minimum is half the aircraft
-minimum, clamped to one pixel. Thus remote city lights do not remain large discs
-beside smaller geometry. Native 320×200 lights keep their original pixel shapes;
-smoke retains its existing particle sizing and LOD-independent animation.
+At 320×200, the two lamp sizes occupy one pixel and a 2×2 block. At higher
+resolutions they draw as discs. Close lights respond to the camera lens.
+With distance, their diameters taper towards half and three quarters of one
+scaled VGA pixel. At 1920×1200 that leaves distant lamps three and five
+pixels across. At 3840×2160 the figures are five and eight. Night streets
+and tracer streaks follow the original amber palette ramp as they recede,
+even with the terrain draw distance set to the whole map.
+
+The muzzle flashes and rising streaks over the Magdalena use five animated
+`snake_*` models. Each model returns before drawing when its camera range is
+below 200 in the original model units. This test takes the actual range even
+when mesh LOD is set to zero. The bright tracer segments use the small lamp
+diameter at high resolution.
 
 
 ## Optical HUD

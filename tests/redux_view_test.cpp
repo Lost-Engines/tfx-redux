@@ -7,6 +7,7 @@
 #include "render/horizon.h"
 #include "render/integer_model_polygon.h"
 #include "render/model_point.h"
+#include "render/point_size.h"
 #include "render/view_settings.h"
 
 namespace {
@@ -34,6 +35,20 @@ int main() try {
   framebuffer image;
   image.resize({1001, 603});
   require(image.pixels.size() == 1001u * 603u, "non-integer render dimensions were lost");
+  // A distant city still reads as two classes of lamps at high resolutions.
+  for(auto const &size : {vec2<int>{1920, 1200}, vec2<int>{3840, 2160}}) {
+    tfx::models::primitive lamp{
+      .kind{tfx::models::primitive_kind::point}, .vertices{}, .colour{16}, .pixel_size{1}, .attachment_slot{},
+    };
+    for(double const focal : {size.x * .4, size.x * .8}) {
+      lamp.pixel_size = 1;
+      auto const small{std::lround(tfx::render::point_diameter(lamp, size, focal, 100000))};
+      lamp.pixel_size = 2;
+      auto const large{std::lround(tfx::render::point_diameter(lamp, size, focal, 100000))};
+      require(small >= (size.y == 2160 ? 5 : 3) && large > small, "distant light sizes collapsed");
+      require(large <= (size.y == 2160 ? 8 : 5), "distant light obscures nearby detail");
+    }
+  }
   bool rejected{false};
   try {
     image.resize({0, 100});

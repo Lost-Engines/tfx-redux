@@ -14,6 +14,7 @@
 #include "render/point_size.h"
 #include "render/preview_state.h"
 #include "terrain_cells.h"
+#include "world/flak.h"
 #include "world/model_orientation.h"
 #include "world/model_placement.h"
 #include "world/sky.h"
@@ -415,6 +416,17 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       context.status = terrain.lighting.status;
       context.jitter = &jitter_frame->state();
       context.distance = visual_distance;
+      // The five night tracer programs return immediately inside a physical
+      // exclusion radius. Their outer detail selection still follows mesh LOD.
+      if(std::ranges::contains(night_flak_definitions, item.name)) {
+        if(native) {
+          context.distance = item.metrics.distance;
+        } else {
+          auto const delta{vec3<int32_t>{view.transform(item.origin)}};
+          // Original model distances are measured in half world units.
+          context.distance = static_cast<int16_t>(std::min(32767, math::distance_estimate({0, 0, 0}, delta) / 2));
+        }
+      }
       if(detail) context.entry_address = detail->offset + 2;
       context.camera_depth = [&](vec3d const &point){return camera_point(point, 1).z * detail_scale;};
       context.project = [&view, &camera_point, native](vec3d const &v, double const scale){
@@ -533,13 +545,21 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
         if(primitive.palette == models::palette_source::fixed) {
           colour_row = 0;
         } else if(native && primitive.palette == models::palette_source::face_depth) colour_row = render::distance_colour_row(static_cast<int32_t>(primitive.palette_depth) * 65536);
+        // Street lamps and tracer streaks use the amber palette ramp. It
+        // advances one row per 1024 world units even with an extended horizon.
+        bool const night_light{!native && (terrain.lighting.status & night_status)
+          && (authored_pixel || primitive.kind == models::primitive_kind::line)
+          && primitive.colour >= 16 && primitive.colour < 32 && primitive.palette == models::palette_source::distance};
+        if(night_light) {
+          colour_row = static_cast<uint8_t>(std::clamp(item.depth / 1024.0, 0.0, 15.0));
+        }
         auto const *remap{primitive.palette != models::palette_source::direct ? &resources.model_colours(colour_row) : nullptr};
         if(primitive.pixel_size && (item.name == "smokecld" || (item.shape->has_surfaces && geometry.primitives.size() == 1))) {
           auto point{primitive};
           point.point_role = item.name == "smokecld" ? models::point_role::particle : models::point_role::object;
           renderer.primitive(point, vertices, view, texture, remap);
         } else {
-          renderer.primitive(primitive, vertices, view, texture, remap, overlay);
+          renderer.primitive(primitive, vertices, view, texture, remap, overlay, night_light);
         }
         ++primitives_drawn;
       }

@@ -34,14 +34,14 @@ private:
     vec2<int> position;
     vec2d ray;
     double depth;
-    double diameter;
+    int diameter;
     uint8_t colour;
     int mode;
   };
   point_visibility point_depth;
   std::vector<point_sprite> points;
   bool collect_points{false};
-  void point_disc(point_sprite const &point);
+  void point_disc(vec2<int> const &position, int diameter, uint8_t colour, int mode);
   void ink(int x, int y, uint8_t colour, int mode);
   void patterned_span(int y, double left, double right, uint8_t colour, int mode, int bottom, bool inclusive, bool paint = true);
 
@@ -59,8 +59,8 @@ public:
   // fractional UVs once; ordinary texture artwork retains its original UVs.
   void polygon(std::span<screen_vertex const> vertices, uint8_t colour, int mode = -1, std::span<uint8_t const> texture = {}, colour_map const *remap = nullptr, texture_overlay overlay = {});
   void circle(int x, int y, unsigned int radius, uint8_t colour, int mode = -1);
-  void line(vec2d const &a, vec2d const &b, uint8_t colour);
-  void primitive(models::primitive const &source, std::span<models::model_vertex const> camera_vertices, camera const &view, std::span<uint8_t const> texture, colour_map const *remap = nullptr, texture_overlay overlay = {});
+  void line(vec2d const &a, vec2d const &b, uint8_t colour, int width = 1);
+  void primitive(models::primitive const &source, std::span<models::model_vertex const> camera_vertices, camera const &view, std::span<uint8_t const> texture, colour_map const *remap = nullptr, texture_overlay overlay = {}, bool light_stroke = false);
 };
 
 } // namespace tfx::render

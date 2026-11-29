@@ -2,16 +2,68 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 #include "missions/initialisation.h"
 #include "render/point_size.h"
 #include "render/view_settings.h"
+#include "world/flak.h"
 #include "world/scene.h"
 #include "world/trails.h"
 
 void require(bool const condition, char const *message) {
   if(!condition) throw std::runtime_error{message};
 }
+
+void check_night_effects(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &night) {
+  tfx::render::software_renderer renderer{tables};
+  renderer.output.resize({640, 400});
+  renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, {639, 399});
+  tfx::render::view_settings settings{.resolution{vec2<int>{renderer.output.size}}};
+  // Outside the terrain grid so that every pixel we see belongs to the effect.
+  vec3d const eye{500000, -32, 500000};
+  auto const view{tfx::render::scene_camera(tfx::render::inspection_camera(eye, 0, 0), settings)};
+  for(auto const name : tfx::world::night_flak_definitions) {
+    for(auto const &offset : {vec3d{0, 32, 380}, vec3d{120, 32, 380}, vec3d{0, 32, 1400}}) {
+      bool const visible{offset.x != 0 || offset.z == 1400};
+      std::vector<tfx::render::pixel_buffer> reference;
+      for(double lod : {1., .1, 0.}) {
+        tfx::world::scene scene{night, assets};
+        scene.set_visual_lod_scale(lod);
+        auto const actor{scene.create_actor(std::string{name}, eye + offset, {0, 0, 0})};
+        scene.show_actor(actor, false);
+        scene.actor_event(actor, 0);
+        bool drew{false};
+        for(unsigned int frame{0}; frame != 20; ++frame) {
+          scene.advance(7);
+          renderer.output.pixels.fill(99);
+          scene.draw(renderer, view, 1, [&]{scene.queue_actor(actor, eye + offset, {0, 0, 0});});
+          drew |= std::ranges::any_of(renderer.output.pixels, [](auto c){return c != 99;});
+          if(lod == 1) reference.push_back(renderer.output.pixels);
+          else require(renderer.output.pixels == reference[frame], "mesh LOD changed a night flak animation frame");
+        }
+        require(drew == visible, "night flak ignored its physical near limit");
+        require(scene.warnings.empty(), "night flak model emitted a warning");
+      }
+    }
+  }
+  // At this depth city5a's two authored lamp colours (16 and 18)
+  // reach row eight of the original palette ramp at any terrain horizon.
+  for(unsigned int horizon : {8u, 32u, 0u}) {
+    settings.draw_distance = horizon;
+    auto const down{tfx::render::scene_camera(tfx::render::inspection_camera({eye.x, -8704, eye.z}, 0, -std::numbers::pi / 2), settings)};
+    tfx::world::scene scene{night, assets};
+    scene.set_visual_lod_scale(.1);
+    scene.queue_model("city5a", {eye.x, 0, eye.z});
+    renderer.output.pixels.fill(99);
+    scene.draw(renderer, down, 1);
+    for(auto ink : {16, 18}) {
+      require(std::ranges::count(renderer.output.pixels, assets.model_colours(8)[ink]) > 0, "missing amber city lights");
+      require(std::ranges::count(renderer.output.pixels, ink) == 0, "terrain horizon stretched the lamp palette ramp");
+    }
+  }
+}
+
 int main(int argc, char const *const argv[]) try {
   if(argc != 2) throw std::runtime_error{"usage: redux_effects_probe DATA_DIR"};
   tfx::resources::archive const game{tfx::resources::find_game_archive(argv[1])};
@@ -20,6 +72,7 @@ int main(int argc, char const *const argv[]) try {
   auto const setup{tfx::missions::initialise(mission.script)};
   tfx::world::environment const environment{game, mission.grid_name(), setup.environment};
   tfx::world::assets assets{game};
+  check_night_effects(assets, tables, tfx::world::environment{game, "columbia", "colum_nc"});
   tfx::world::trail_pool distant_trails;
   distant_trails.spawn({128000000, -25600, 128000000});
   auto const alive{[](tfx::world::trail_slot){return false;}};
@@ -27,7 +80,7 @@ int main(int argc, char const *const argv[]) try {
   require(!distant_trails.active_slots().empty(), "extended-range trail was retired by a player-distance check");
   distant_trails.clean({0, 0, 0}, [](tfx::world::trail_slot){return true;}, false);
   require(distant_trails.active_slots().empty(), "extended-range trail outlived its animation");
-  for(auto const &size : {vec2<int>{320, 200}, vec2<int>{1280, 800}, vec2<int>{1920, 1080}, vec2<int>{3840, 2160}}) {
+  for(auto const &size : {vec2<int>{320, 200}, vec2<int>{1280, 800}, vec2<int>{1920, 1080}, vec2<int>{1920, 1200}, vec2<int>{3840, 2160}}) {
     tfx::render::software_renderer renderer{tables};
     renderer.output.resize(size);
     renderer.clipping = tfx::render::raster_clip::viewport({0, 0}, {size.x - 1, size.y - 1});
@@ -63,11 +116,25 @@ int main(int argc, char const *const argv[]) try {
       .position{0, 0, 100},
       .uv{0, 0}
     }}};
+    tfx::models::primitive const tracer{
+      .kind{tfx::models::primitive_kind::line}, .vertices{}, .colour{16}, .attachment_slot{},
+    };
+    std::array<tfx::models::model_vertex, 2> const segment{{
+      {.position{-160, 0, 900}, .uv{0, 0}}, {.position{160, 0, 900}, .uv{0, 0}},
+    }};
+    for(bool luminous : {false, true}) {
+      renderer.output.pixels.fill(99);
+      renderer.primitive(tracer, segment, view, {}, nullptr, {}, luminous);
+      int thickness{0};
+      for(int y{0}; y < size.y; ++y) thickness += renderer.output.pixels[y * size.x + size.x / 2] == 16;
+      if(!luminous || size.x == 320) require(thickness == 1, "ordinary or native line width changed");
+      else require(thickness >= (size.y >= 2160 ? 5 : 2), "high-resolution tracer is a hairline");
+    }
     renderer.output.pixels.fill(99);
     renderer.primitive(pixel, vertex, view, {});
     auto const area{std::ranges::count(renderer.output.pixels, 7)};
     if(size.x > 320) {
-      int const extent{std::max(1, static_cast<int>(std::lround(view.focal_distance / 512)))};
+      int const extent{static_cast<int>(std::ceil(view.focal_distance / 256.0))};
       require(area > 0 && area <= extent * extent, "point light too large");
       if(extent >= 3) require(area < extent * extent, "light is still a square");
     } else {
@@ -104,7 +171,9 @@ int main(int argc, char const *const argv[]) try {
         }
         require(far_area[size_index] < near_area[size_index], "very distant light retained its near-field size");
       }
-      require(far_area[1] <= 4, "remote lights remain too large at high resolution");
+      require(far_area[0] >= (size.y >= 2160 ? 21 : 4), "remote lights collapsed to pinpricks");
+      require(far_area[1] <= (size.y >= 2160 ? 52 : 21), "remote lights are too large");
+      if(size.y >= 1080) require(far_area[1] > far_area[0], "remote lamps lost their authored size difference");
       vertex[0].position = {0, 0, 100};
       pixel.pixel_size = 2;
       // Far-aircraft dots stay readable even through a wide-angle lens.
