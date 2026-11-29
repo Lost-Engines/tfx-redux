@@ -37,7 +37,6 @@ im.intercept(0xa29dc,'Supply the projected bomb-impact point; its temporary traj
 im.call(0x809e4);im.call(0xde547)
 if args.full:
     im.intercept(0x836ac,'Exclude the separately driven radar/acquisition cue controller from this layout composition.',lambda im:im.return_from())
-    im.intercept(0xa7130,'Exclude the cannon-selection controller; its displayed telemetry is supplied explicitly.',lambda im:im.return_from())
     im.write(0x14858,'<d',10000);im.write(0x7d73,'<B',2);im.write(0x1347a,'<B',0);im.write(0x13af4,'<I',0)
     for field,fmt in ((0x13428,'<f'),(0x13444,'<i'),(0x14778,'<d'),(0x133f4,'<f'),(0x133f8,'<f'),(0x13424,'<i'),(0x13430,'<i'),(0x1343c,'<i'),(0x145a8,'<d'),(0x14964,'<H'),(0x8d14,'<H')):im.write(field,fmt,0)
 im.write(0x8f82,'<B',0);im.write(0x12c1c,'<H',0);im.write(0x11108,'<I',0);im.write(0x11b22,'<H',0);im.write(0x6c41,'<B',0)

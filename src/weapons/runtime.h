@@ -100,6 +100,8 @@ public:
   // HUD prediction uses the same constructor scratch target as live releases,
   // while leaving the live pool, projectile identities and ammunition alone.
   std::array<vec3<int32_t>, 5> predict_cannon(vec3<int32_t> const &anchor_q8, vec3<math::angle> const &angles, int32_t speed, vec2<int32_t> const &height_bounds);
+  vec3<int32_t> predict_cannon_at_time(vec3<int32_t> const &anchor_q8, vec3<math::angle> const &angles,
+    int32_t speed, int16_t time, vec2<int32_t> const &height_bounds);
   vec3<int32_t> predict_bomb_impact(unsigned int weapon, vec3<int32_t> const &anchor_q8, vec3<math::angle> const &angles, int32_t speed, vec2<int32_t> const &height_bounds);
   projectile_id countermeasure(actor_identity owner, vec3<int32_t> const &position, bool radar, int16_t strength, math::random_state &random);
   std::map<projectile_id, active_projectile const *> const &projectiles() const;

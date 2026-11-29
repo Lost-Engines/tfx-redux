@@ -44,6 +44,16 @@ weapon_effects weapon_display::draw_forward(render::software_renderer &renderer,
   auto const &offset{state.attitude.offset};
   auto const full_clip{[&]{renderer.clipping = render::raster_clip::viewport({0, 0}, {319, 199});}};
   full_clip();
+  // Native 0xa7130 precedes navigation, acquisition and all weapon layouts.
+  // The flight host supplies its independently calculated/projected aim point.
+  if(state.cannon_sight && state.cannon_sight->range < 5000) {
+    auto const &cue{*state.cannon_sight};
+    unsigned int const index{cue.range < 250 ? 0u : cue.range < 500 ? 1u : cue.range < 750 ? 2u : cue.range < 1000 ? 3u : 4u};
+    renderer.clipping = render::raster_clip::viewport({89 + offset.x, 2 + offset.y}, {231 + offset.x, 96 + offset.y});
+    render::draw_monochrome(renderer.output, assets.cannon_sights[index],
+      {static_cast<uint16_t>(cue.centre.x - 10), static_cast<uint16_t>(cue.centre.y - 10)}, 6, coverage, renderer.clipping);
+    full_clip();
+  }
   if(state.navigation_target) {
     auto const &cue{*state.navigation_target};
     target_display_state const contact{

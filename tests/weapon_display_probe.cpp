@@ -9,12 +9,20 @@ int main(int const argc, char const *const argv[]) try {
   tfx::resources::executable_tables const tables{archive.parent_path() / "TFX.DAT"};
   tfx::render::software_renderer renderer{tables};
   tfx::cockpit::weapon_display display{tables.instruments(), game};
+  bool const cannon_sight{argc == 3 && std::string_view{argv[2]} == "cannon-sight"};
   tfx::cockpit::weapon_display_state state;
   unsigned int mode{0};
   unsigned int aircraft{0};
   unsigned int weapon{0};
   while(std::cin >> mode >> aircraft >> weapon >> state.ammunition >> state.suppressed >> state.air_lock >> state.ground_lock >> state.limited >> state.attitude.angles.x >> state.attitude.angles.y >> state.attitude.angles.z >> state.attitude.projection_angles.x >> state.attitude.projection_angles.y >> state.attitude.projection_origin.y >> state.attitude.offset.x >> state.attitude.offset.y) {
     for(auto &point : state.cannon_path) std::cin >> point.x >> point.y;
+    state.cannon_sight.reset();
+    if(cannon_sight) {
+      bool present;
+      tfx::cockpit::cannon_sight_cue cue;
+      std::cin >> present >> cue.range >> cue.centre.x >> cue.centre.y;
+      if(present) state.cannon_sight.emplace(std::move(cue));
+    }
     state.mode = static_cast<tfx::cockpit::aiming_mode>(mode);
     state.aircraft = static_cast<tfx::flight::player_aircraft>(aircraft + 1);
     state.cannon = weapon == 0;

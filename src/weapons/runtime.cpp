@@ -30,6 +30,15 @@ std::array<vec3<int32_t>, 5> runtime::predict_cannon(vec3<int32_t> const &anchor
   return weapons::predict_cannon(definitions[0], std::move(shot), height_bounds);
 }
 
+vec3<int32_t> runtime::predict_cannon_at_time(vec3<int32_t> const &anchor_q8,
+  vec3<math::angle> const &angles, int32_t const speed, int16_t const time,
+  vec2<int32_t> const &height_bounds) {
+  if(definitions.empty()) throw std::out_of_range{"cannon prediction requires its weapon definition"};
+  auto shot{weapons::launch(definitions[0], 0, anchor_q8, angles, speed)};
+  prepare_untargeted_target(shot);
+  return weapons::predict_cannon_at_time(definitions[0], std::move(shot), time, height_bounds);
+}
+
 vec3<int32_t> runtime::predict_bomb_impact(unsigned int const weapon, vec3<int32_t> const &anchor_q8, vec3<math::angle> const &angles, int32_t const speed, vec2<int32_t> const &height_bounds) {
   if(weapon >= definitions.size()) throw std::out_of_range{"impact prediction requires a valid weapon definition"};
   if(definitions[weapon].category != bomb_impact_category) throw std::invalid_argument{"impact prediction requires a category-9 bomb"};

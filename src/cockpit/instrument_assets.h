@@ -74,6 +74,7 @@ struct instrument_assets {
   std::array<std::vector<hud_segment>, 2> hud_alert_shapes;
   double bingo_fuel;
   std::array<resources::monochrome_image, 2> landing_masks;
+  std::array<resources::monochrome_image, 5> cannon_sights;
   std::array<std::string, 2> landing_heading_formats;
   std::array<std::string, 3> landing_height_labels;
   std::array<std::string, 4> landing_radio_messages;

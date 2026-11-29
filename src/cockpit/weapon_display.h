@@ -36,12 +36,17 @@ struct target_animation {
 struct weapon_effects {
   bool lock_acquired{false};
 };
+struct cannon_sight_cue {
+  vec2<int16_t> centre;
+  int16_t range;
+};
 struct weapon_display_state {
   aiming_mode mode{aiming_mode::navigation};
   flight::player_aircraft aircraft{flight::player_aircraft::eurofighter};
   std::string_view weapon;
   int32_t range{0};
   uint8_t category{0};
+  std::optional<cannon_sight_cue> cannon_sight{};
   std::optional<vec2<int16_t>> bomb_impact{};
   std::optional<vec2<int16_t>> ground_marker{};
   std::optional<air_target_cue> air_target{};

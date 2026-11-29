@@ -75,6 +75,11 @@ instrument_assets::instrument_assets(std::span<uint8_t const> const executable) 
     unsigned int const size{2u + ((source.byte(at) + 7u) / 8u) * source.byte(at + 1)};
     landing_masks[index] = resources::decode_monochrome(source.slice(at, size));
   }
+  // Native 0xa7130 selects one of five range-marked gun lead sights.
+  for(unsigned int index{0}; index != cannon_sights.size(); ++index) {
+    unsigned int const at{data + 0xa5f4 + index * 65};
+    cannon_sights[index] = resources::decode_monochrome(source.slice(at, 65));
+  }
   landing_heading_formats = {string(0x32bc), string(0x32d8)};
   landing_height_labels = {string(0x32fc), string(0x3308), string(0x32f4)};
   landing_radio_messages = {string(0x323c), string(0x3258), string(0x3270), string(0x3294)};

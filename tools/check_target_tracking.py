@@ -29,7 +29,7 @@ im=NativeReference(directory/'TFX.DAT',data_base=0x100000);video=VgaCapture(im,a
 for handle,(name,field) in enumerate((('spr/newhud2.spr',0x12c24),('spr/ladnums.spr',0x12c40),('dat/fwshdg.dat',0x12c3c)),1):
     raw=archive.unpack(entries[archive.hash_name(name)]);im.cpu.mem_write(0x400000+(handle-1)*0x10000,raw);im.write(field,'<H',handle)
 im.intercept(0xc8568,'Supply unchanged original sight/ladder/heading banks at the external resource boundary.',lambda im:(im.cpu.reg_write(r.UC_X86_REG_EAX,0x400000+(im.cpu.reg_read(r.UC_X86_REG_EAX)-1)*0x10000),im.return_from()))
-for address in (0x836ac,0xa7130):im.intercept(address,'Supply sensor/selection controller state; their rendering consumers execute.',lambda im:im.return_from())
+im.intercept(0x836ac,'Supply radar scan state; native cannon-sight and target drawing execute.',lambda im:im.return_from())
 im.intercept(0x7889c,'Supply the selected aircraft name; native name processing executes.',lambda im:(im.cpu.reg_write(r.UC_X86_REG_EAX,0x300040 if im.cpu.reg_read(r.UC_X86_REG_EAX)==0x310100 else 0x300000),im.return_from()))
 im.cpu.mem_write(0x300000,b'MiG-29 Fulcrum\0');im.cpu.mem_write(0x300040,b'RAF Victor tanker\0')
 path=[140,40,145,45,150,50,155,55,160,60]

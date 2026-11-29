@@ -226,10 +226,14 @@ add_library(tfx_core
   src/cockpit/radio_ticker.h
   src/weapons/impact_prediction.cpp
   src/weapons/impact_prediction.h
+  src/cockpit/hud_glass.cpp
+  src/cockpit/hud_glass.h
   src/cockpit/weapon_display.cpp
   src/cockpit/weapon_display.h
   src/weapons/cannon_prediction.cpp
   src/weapons/cannon_prediction.h
+  src/weapons/cannon_sight.cpp
+  src/weapons/cannon_sight.h
   src/cockpit/attitude_display.cpp
   src/cockpit/attitude_display.h
   src/cockpit/attitude_projection.h
@@ -1499,6 +1503,21 @@ if(BUILD_TESTING)
   add_executable(weapon_display_probe tests/weapon_display_probe.cpp)
   target_link_libraries(weapon_display_probe PRIVATE tfx_core)
   configure_first_party(weapon_display_probe)
+
+  add_executable(hud_glass_scaled_test tests/hud_glass_scaled_test.cpp)
+  target_link_libraries(hud_glass_scaled_test PRIVATE tfx_core)
+  configure_first_party(hud_glass_scaled_test)
+  add_test(NAME cockpit.redux_scaled_hud_glass COMMAND hud_glass_scaled_test)
+
+  add_executable(hud_glass_probe tests/hud_glass_probe.cpp)
+  target_link_libraries(hud_glass_probe PRIVATE tfx_core)
+  configure_first_party(hud_glass_probe)
+  add_test(NAME cockpit.native_hud_glass COMMAND hud_glass_probe --fixture "${PROJECT_SOURCE_DIR}/tests/reference/hud_glass.txt")
+
+  add_executable(cannon_sight_probe tests/cannon_sight_probe.cpp)
+  target_link_libraries(cannon_sight_probe PRIVATE tfx_core)
+  configure_first_party(cannon_sight_probe)
+  add_test(NAME weapons.redux_cannon_lead_sight COMMAND cannon_sight_probe --fixture "${PROJECT_SOURCE_DIR}/tests/reference/cannon_sight.txt")
 
   add_executable(cannon_prediction_probe tests/cannon_prediction_probe.cpp)
   target_link_libraries(cannon_prediction_probe PRIVATE tfx_core)

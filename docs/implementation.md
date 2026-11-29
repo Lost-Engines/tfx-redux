@@ -6234,3 +6234,42 @@ The native G-controller and palette comparisons pass unchanged. The private
 window/audio regression supplies G-load only at the controller input and
 checks its real visual and audio consumers, including recovery and paused
 view changes. See [verification](verification.md#g-effects-and-breathing).
+
+
+### Cannon lead sight and fixed HUD glass
+
+The forward HUD now includes the original radar-led gun sight (`0xa6f64` /
+`0xa7130`). It uses the contact selected before the HUD radar scan, preserves
+the target-motion plane and four-tick temporary cannon trajectory (`0xa2764`),
+and selects one of five original range masks. It draws before the other HUD
+elements, including in NAV and ground-gun layouts when the cannon sentinel is
+selected. Missing contacts, distant solutions and failed projections suppress it.
+The live HUD also now passes the retained carrier-cable engagement state to
+the existing arrester-cable message painter (`0x7eb7c`, DATA `0x8d14`).
+Its renderer was already covered, but the flight host left this input false.
+
+The earlier HUD comparisons wrongly classified `0xa7130` as a selection
+controller and skipped its drawing. Both whole-routine stubs have been removed.
+`tools/check_cannon_sight.py` compares 4,096 native solutions, 512 complete
+temporary trajectories and 768 complete forward-HUD pixel/coverage frames.
+Redux supplies its existing full-angle movement at the native comparison
+boundary; its 768 raster cases use the unlimited HUD to keep the intentionally
+changed pitch ladder out of this sight comparison. Every pixel and coverage byte
+in those complete frames agrees. The continuous-angle geometry fixture also
+runs without game assets under CTest.
+
+The neighbouring fixed-cockpit glass pass (`0x825b4`) was also absent. It now
+filters the world palette with `(index & 15) | 128` inside the original glass
+outline before drawing the HUD, independently of HUD system damage.
+`tools/check_hud_glass.py` compares all pixels and coverage over 70 translated
+and clipped glass positions, with all 256 input palette indices; its native
+fixture is retained for CTest. The short chamfers keep the original integer
+edge stepping. Redux applies the filter directly to the full-resolution world
+and preserves interface coverage for precipitation; a separate asset-free test
+checks fractional scaling, 4K output and coverage preservation.
+
+The audit also traced the other upper-HUD dispatch calls and the declared
+instrument, scene-camera and designator boundaries. Radar scanning, heading and
+pitch, aerodynamic scales, target/weapon/landing cues, warnings, radio and
+cockpit artwork have existing consumers. Their checks were rerun alongside
+the new comparisons. This audit found no further missing HUD painter.
