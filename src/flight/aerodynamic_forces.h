@@ -29,7 +29,7 @@ struct aerodynamic_force_context {
   aerodynamic_inertia inertia{};
   double cockpit_upward_metres{-.85344};
   bool refuelling_connected{false};
-  bool fully_arrested{false};
+  bool hold_horizontal_motion{false};
 };
 struct aerodynamic_force_result {
   vec3d body_force{0, 0, 0};

@@ -26,6 +26,7 @@ auto aerodynamic_flight::configure_controls(input_configuration const configurat
 void aerodynamic_flight::reset_motion(int16_t const ground_elevation_steps, bool const terrain_present) {
   auto &motion{response.motion};
   auto &ground{this->ground.ground};
+  this->ground.lifting_off = false;
   aerodynamic_start_state start{
     .motion{motion},
     .stores{stores},

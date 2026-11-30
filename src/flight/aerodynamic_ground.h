@@ -49,6 +49,7 @@ struct aerodynamic_ground_context {
 struct aerodynamic_ground_events {
   unsigned int gear_impacts{0};
   bool cockpit_bump{false};
+  bool hold_on_catapult{false};
 };
 
 // Native military-spec 0x9ce5c, including all six 0x9d734 evaluations, shared

@@ -34,8 +34,8 @@ aerodynamic_force_result update_aerodynamic_forces(aerodynamic_motion &state, ae
   }
   for(unsigned int axis{0}; axis != 3; ++axis) result.ned_force[axis] = static_cast<double>(static_cast<calculation>(basis.right[axis]) * result.body_force.y + static_cast<calculation>(basis.forward[axis]) * result.body_force.x + static_cast<calculation>(basis.down[axis]) * result.body_force.z);
   if(context.refuelling_connected) result.body_moment.x = static_cast<double>(result.body_moment.x - native_asin(basis.right.z) * refuelling_level_moment);
-  if(context.fully_arrested) {
-    // The native stop clears horizontal force/velocity, retaining NED down.
+  if(context.hold_horizontal_motion) {
+    // The arrestor and catapult hold the aircraft horizontally while its suspension settles.
     result.ned_force.x = result.ned_force.y = 0;
     state.velocity_ned.x = state.velocity_ned.y = 0;
     state.air_velocity_body = vec3d{0, 0, 0};

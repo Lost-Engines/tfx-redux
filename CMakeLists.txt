@@ -1307,6 +1307,11 @@ if(BUILD_TESTING)
   configure_first_party(aerodynamic_realistic_ground_probe)
   add_test(NAME flight.native_aerodynamic_realistic_ground COMMAND aerodynamic_realistic_ground_probe "${PROJECT_SOURCE_DIR}/tests/fixtures/aerodynamic_realistic_ground.txt")
 
+  add_executable(realistic_takeoff_tests tests/realistic_takeoff_test.cpp)
+  target_link_libraries(realistic_takeoff_tests PRIVATE tfx_core)
+  configure_first_party(realistic_takeoff_tests)
+  add_test(NAME flight.redux_realistic_takeoff COMMAND realistic_takeoff_tests)
+
   add_executable(aerodynamic_ground_probe tests/aerodynamic_ground_probe.cpp)
   target_link_libraries(aerodynamic_ground_probe PRIVATE tfx_core)
   configure_first_party(aerodynamic_ground_probe)

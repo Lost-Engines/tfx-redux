@@ -48,6 +48,8 @@ aerodynamic_ground_events update_aerodynamic_realistic_ground(aerodynamic_realis
   auto &point{ground.contact};
   auto const &input{context.ground};
   auto const &basis{input.contact.basis};
+  bool const takeoff_contact{ground.landed || state.lifting_off};
+  state.lifting_off = false;
   point.force = vec3d{0, 0, 0};
   point.moment = vec3d{0, 0, 0};
   if(!input.contact.terrain_present) {
@@ -60,12 +62,14 @@ aerodynamic_ground_events update_aerodynamic_realistic_ground(aerodynamic_realis
   ground.last_contact_kind = aerodynamic_contact_kind::retracted_wheel;
   auto &gear{damage.systems[std::to_underlying(aircraft_system::landing_gear)]};
   auto &brakes{damage.systems[std::to_underlying(aircraft_system::wheel_brakes)]};
-  if(input.gear_fraction != 0 && input.contact.gear_damage_enabled) {
+  if(input.gear_fraction != 0 && (context.realistic_model || input.contact.gear_damage_enabled)) {
     ground.last_contact_kind = aerodynamic_contact_kind::wheel;
-    if(input.metres_per_second > parameters.maximum_gear_speed && gear != system_condition::failed) gear = system_condition::intermittent;
-    if(input.metres_per_second > wide(parameters.maximum_gear_speed) * gear_failure_multiplier) gear = system_condition::failed;
+    if(input.contact.gear_damage_enabled) {
+      if(input.metres_per_second > parameters.maximum_gear_speed && gear != system_condition::failed) gear = system_condition::intermittent;
+      if(input.metres_per_second > wide(parameters.maximum_gear_speed) * gear_failure_multiplier) gear = system_condition::failed;
+    }
   }
-  for(unsigned int wheel{0}; wheel != 3; ++wheel) {
+  for(unsigned int wheel{0}; wheel != state.wheel_penetration.size(); ++wheel) {
     point.offset_body = parameters.offsets[wheel];
     project(point, motion, input.contact, ground.last_contact_kind);
     state.wheel_penetration[wheel] = static_cast<double>(wide(point.point_ned.z) + point.ground_up_metres);
@@ -73,11 +77,32 @@ aerodynamic_ground_events update_aerodynamic_realistic_ground(aerodynamic_realis
   state.roll_angle = static_cast<double>(native_asin(basis.right.z));
   state.pitch_angle = static_cast<double>(-native_asin(basis.forward.z));
   auto const &penetration{state.wheel_penetration};
-  if(penetration.x < 0 && penetration.y < 0 && penetration.z < 0 && (!ground.landed || (-wide(input.contact.total_mass_kg) * gravity > input.previous_ned_force.z && input.metres_per_second > context.stall_metres_per_second))) {
+  double const deepest_wheel{std::max({penetration.x, penetration.y, penetration.z})};
+  bool const launching{ground.ground_steering && input.engine_factor.x != 0 && input.engine_factor.y != 0 && input.throttle >= launch_throttle};
+  double const weight{input.contact.total_mass_kg * gravity};
+  double strut_load{weight};
+  if(context.realistic_model && takeoff_contact && ground.last_contact_kind == aerodynamic_contact_kind::wheel) {
+    // Cold placement and the catapult hold both leave horizontal velocity exactly zero.
+    // Cutting power during the roll must let the aircraft coast.
+    events.hold_on_catapult = ground.ground_steering && !launching && velocity.x == 0 && velocity.y == 0;
+    double const upward_lift{context.lift * (basis.down.z * std::cos(context.angle_of_attack) - basis.forward.z * std::sin(context.angle_of_attack))};
+    strut_load = std::max(0.0, weight - upward_lift) / state.wheel_penetration.size();
+    if(!events.hold_on_catapult && ground.arrestor == aerodynamic_arrestor_phase::free && velocity.z <= 0 && basis.down.z > 0 &&
+        motion.pose.metres_ned.z < -point.ground_up_metres &&
+        input.metres_per_second > context.stall_metres_per_second && upward_lift > weight) {
+      // The tyres can still intersect the deck by the last tick's suspension compression.
+      state.lifting_off = deepest_wheel >= 0;
+      motion.pose.metres_ned.z -= std::max(0.0, deepest_wheel);
+      ground.landed = ground.ground_steering = false;
+      return events;
+    }
+  }
+  bool const wheels_clear{deepest_wheel < 0 || (context.realistic_model && deepest_wheel == 0 && velocity.z <= 0)};
+  if(wheels_clear && (!ground.landed || (-weight > input.previous_ned_force.z && input.metres_per_second > context.stall_metres_per_second))) {
     ground.landed = ground.ground_steering = false;
     return events;
   }
-  if(ground.ground_steering && input.engine_factor.x != 0 && input.engine_factor.y != 0 && input.throttle >= launch_throttle) {
+  if(launching) {
     point.force.x = static_cast<double>(wide(basis.forward.x) * launch_force + point.force.x);
     point.force.z = static_cast<double>(wide(basis.down.x) * launch_force + point.force.z);
   }
@@ -153,7 +178,7 @@ aerodynamic_ground_events update_aerodynamic_realistic_ground(aerodynamic_realis
     if(state.commanded_angle_of_attack < context.angle_of_attack) state.commanded_angle_of_attack = static_cast<double>(wide(context.angle_of_attack) - state.pitch_angle);
     state.commanded_angle_of_attack = static_cast<double>(-wide(state.pitch_angle) * pitch_settling_rate + state.commanded_angle_of_attack);
     if(controls.keyboard_elevator > 0) state.commanded_angle_of_attack = 0;
-    calculation const down{wide(input.contact.ground_elevation_steps) * metres_per_foot * feet_per_ground_step - parameters.offsets[0].z + wide(input.contact.total_mass_kg) * gravity / parameters.contact.spring_stiffness};
+    calculation const down{wide(input.contact.ground_elevation_steps) * metres_per_foot * feet_per_ground_step - parameters.offsets[0].z + strut_load / parameters.contact.spring_stiffness};
     motion.pose.metres_ned.z = static_cast<double>((down - motion.pose.metres_ned.z) * height_settling_rate + motion.pose.metres_ned.z);
   }
   update_aerodynamic_arrestor(ground, motion, parameters, input, false);

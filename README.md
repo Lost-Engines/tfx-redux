@@ -30,6 +30,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 
 ## Fixes to original-game bugs
 
+- In Realistic mode the F-22 stays on the catapult while the engines spool up. Aircraft lift off when the wings take their weight, so a normal keyboard takeoff keeps the landing gear intact.
 - Fast mouse movement at low frame rates no longer causes wildly exaggerated pitch or roll inputs.
 - Enabling wind now keeps it enabled when starting a mission or returning from rearming.
 - Distant aircraft no longer appear in the wrong position in the missile-nose camera.

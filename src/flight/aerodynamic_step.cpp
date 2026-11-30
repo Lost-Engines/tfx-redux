@@ -236,6 +236,7 @@ aerodynamic_tick_events advance_aerodynamic_flight(aerodynamic_flight &state, da
       .stall_metres_per_second{aircraft.stall_metres_per_second},
       .angle_of_attack{data.angle_of_attack},
       .lift{state.surfaces.lift},
+      .realistic_model{realistic_setting},
     });
     state.commands.roll_rate = state.ground.commanded_roll_rate;
     state.commands.angle_of_attack = state.ground.commanded_angle_of_attack;
@@ -263,7 +264,7 @@ aerodynamic_tick_events advance_aerodynamic_flight(aerodynamic_flight &state, da
     .inertia{inertia},
     .cockpit_upward_metres{aircraft.cockpit_upward_metres},
     .refuelling_connected{context.refuelling_phase == 3},
-    .fully_arrested{ground.arrestor == aerodynamic_arrestor_phase::stopped},
+    .hold_horizontal_motion{ground.arrestor == aerodynamic_arrestor_phase::stopped || events.ground.hold_on_catapult},
   });
   state.response.g_load = state.forces.g_load;
   update_aerodynamic_response(state.response, {
