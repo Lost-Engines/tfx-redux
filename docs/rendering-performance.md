@@ -93,12 +93,20 @@ still excludes simulation, audio, colour conversion and desktop upload.
 
 ## Point sizes
 
-Whole-object dots have a minimum diameter of the shorter framebuffer dimension
-divided by 720, clamped to at least one pixel and rounded by the disc rasteriser.
-That gives two pixels across at 1080p and three at 4K, independent of FOV.
-Aircraft whose full-detail meshes become very small or thin use the same floor,
-so disabling LOD cannot make a distant aircraft harder to spot than its dot.
-This substitutes only for tiny geometry; ordinary aircraft silhouettes stay intact.
+In the valley intercept, a tail-on MiG covers one or two pixels on the original
+320×200 screen. Redux measures the projected airframe before drawing. When its
+silhouette gets that small, the aircraft uses a round dot in its own distant
+colour. The dot is at least nine pixels across at 1920×1200 and sixteen at 4K.
+A visible ground shadow gets the same minimum at its own position on the ground.
+Zooming in brings back the model once its projected area is large enough.
+Other objects retain their smaller two-pixel dots at 1080p and three at 4K.
+
+Missile smoke uses the original range bands for the close sphere, the cluster
+of four blocks, the two-pixel block and the single pixel at the far end.
+In the last two bands the round puffs are twelve and six pixels across at
+1920×1200, or twenty-two and eleven at 4K, at the standard field of view.
+A wider lens retains these minimum sizes. The emission interval and puff
+lifetime still come from the trail sampler and the smoke animation.
 
 At 320×200, the two lamp sizes occupy one pixel and a 2×2 block. At higher
 resolutions they draw as discs. Close lights respond to the camera lens.

@@ -15,6 +15,56 @@ void require(bool const condition, char const *message) {
   if(!condition) throw std::runtime_error{message};
 }
 
+void check_disc(tfx::render::framebuffer const &image, vec2d const &centre, int const diameter, uint8_t const ink) {
+  vec2<int> const pixel{static_cast<int>(std::lround(centre.x)), static_cast<int>(std::lround(centre.y))};
+  int const last{diameter / 2};
+  int const first{last + 1 - diameter};
+  auto const at{[&](int x, int y){return image.pixels[(pixel.y + y) * image.size.x + pixel.x + x];}};
+  for(int i{first}; i <= last; ++i) require(at(i, 0) == ink && at(0, i) == ink, "distant contact is smaller than its screen-space floor");
+  require(at(first - 1, 0) == 255 && at(last + 1, 0) == 255 && at(0, first - 1) == 255 && at(0, last + 1) == 255, "distant contact exceeds its expected diameter");
+  require(at(first, first) == 255 && at(last, last) == 255, "distant contact has square corners");
+}
+
+void check_valley_intercept(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &environment) {
+  // Shot 02's separation and altitude, moved off the map to isolate the body,
+  // its separately projected ground shadow, and each smoke representation.
+  vec3d const eye{500000, -500, 500000};
+  vec3d const contact{eye + vec3d{0, -50, 3300}};
+  for(auto const &size : {vec2<int>{1920, 1200}, vec2<int>{3840, 2160}}) {
+    tfx::render::software_renderer renderer{tables};
+    renderer.output.resize(size);
+    renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, size - vec2<int>{1, 1});
+    int const aircraft_diameter{size.x == 1920 ? 9 : 16};
+    int const smoke_diameter{size.x == 1920 ? 6 : 11};
+    for(double fov : {64., 100.}) {
+      auto const view{tfx::render::scene_camera(tfx::render::inspection_camera(eye, 0, 0), {
+        .resolution{vec2<int>{size}}, .field_of_view{fov}, .draw_distance{0},
+      })};
+      for(double lod : {0., .1, 1.}) {
+        tfx::world::scene scene{environment, assets};
+        scene.set_visual_lod_scale(lod);
+        scene.create_actor("mig_29", contact, {0, 0, 0}, true);
+        renderer.output.pixels.fill(255);
+        scene.draw(renderer, view, 1);
+        check_disc(renderer.output, view.project(view.transform(contact)), aircraft_diameter, assets.model_colours(0)[32]);
+        check_disc(renderer.output, view.project(view.transform({contact.x, 0, contact.z})), aircraft_diameter, 0);
+      }
+      for(int range : {700, 1500, 2600}) {
+        tfx::world::scene scene{environment, assets};
+        vec3d const puff{eye + vec3d{0, 0, static_cast<double>(range)}};
+        scene.queue_model("smokecld", puff);
+        renderer.output.pixels.fill(255);
+        scene.draw(renderer, view, 1);
+        require(scene.primitives_drawn == (range == 700 ? 4u : 1u), "missile smoke changed representation at the wrong range");
+        if(range != 700) {
+          // The middle band is a two-pixel block and the far band a single pixel.
+          check_disc(renderer.output, view.project(view.transform(puff)), range == 1500 ? smoke_diameter * 2 : smoke_diameter, range == 1500 ? 210 : 205);
+        }
+      }
+    }
+  }
+}
+
 void check_night_effects(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &night) {
   tfx::render::software_renderer renderer{tables};
   renderer.output.resize({640, 400});
@@ -72,6 +122,7 @@ int main(int argc, char const *const argv[]) try {
   auto const setup{tfx::missions::initialise(mission.script)};
   tfx::world::environment const environment{game, mission.grid_name(), setup.environment};
   tfx::world::assets assets{game};
+  check_valley_intercept(assets, tables, environment);
   check_night_effects(assets, tables, tfx::world::environment{game, "columbia", "colum_nc"});
   tfx::world::trail_pool distant_trails;
   distant_trails.spawn({128000000, -25600, 128000000});
@@ -149,7 +200,7 @@ int main(int argc, char const *const argv[]) try {
     renderer.output.pixels.fill(99);
     renderer.primitive(pixel, vertex, view, {});
     auto const object_area{std::ranges::count(renderer.output.pixels, 7)};
-    require(object_area >= (size.y >= 1080 ? 4 : 1) && object_area <= (size.y >= 2160 ? 9 : 4), "aircraft point minimum does not follow resolution");
+    require(object_area >= (size.y >= 1080 ? 4 : 1) && object_area <= (size.y >= 2160 ? 9 : 4), "scenery point minimum does not follow resolution");
     pixel.point_role = tfx::models::point_role::light;
     if(size.x > 320) {
       auto distant{view};
@@ -176,13 +227,13 @@ int main(int argc, char const *const argv[]) try {
       if(size.y >= 1080) require(far_area[1] > far_area[0], "remote lamps lost their authored size difference");
       vertex[0].position = {0, 0, 100};
       pixel.pixel_size = 2;
-      // Far-aircraft dots stay readable even through a wide-angle lens.
+      // Distant scenery dots keep the same size through a wide-angle lens.
       pixel.point_role = tfx::models::point_role::object;
       auto wide_object{view};
       wide_object.focal_distance /= 2;
       renderer.output.pixels.fill(99);
       renderer.primitive(pixel, vertex, wide_object, {});
-      require(std::ranges::count(renderer.output.pixels, 7) == object_area, "wide FOV removed the aircraft visibility floor");
+      require(std::ranges::count(renderer.output.pixels, 7) == object_area, "wide FOV changed the scenery visibility floor");
       pixel.point_role = tfx::models::point_role::light;
       // An object's queue position must not decide whether a light is hidden.
       tfx::models::primitive wall{
@@ -276,18 +327,25 @@ int main(int argc, char const *const argv[]) try {
         .resolution{3840, 2160},
         .draw_distance{0}
       };
-      auto const view{tfx::render::scene_camera(tfx::render::inspection_camera({500000, -1000, 500000}, 0, 0), settings)};
+      // Sample only the airframe, high above the range for ground shadows.
+      vec3d const eye{500000, -2500, 500000};
+      auto const view{tfx::render::scene_camera(tfx::render::inspection_camera(eye, 0, 0), settings)};
       tfx::world::scene scene{environment, assets};
       scene.set_visual_lod_scale(lod);
-      auto const actor{scene.create_actor(name, {500000, -1000, 500000}, {0, 0, 0}, true)};
-      for(double distance : {3000., 4000., 5000., 6000., 8000., 16000., 32000.}) {
+      auto const actor{scene.create_actor(name, eye, {0, 0, 0}, true)};
+      for(double distance : {150., 500., 900., 1150., 1500., 3000., 4000., 5000., 6000., 8000., 16000., 32000.}) {
         for(auto const &angles : {vec3<tfx::math::angle>{0, 0, 0}, vec3<tfx::math::angle>{0, 16384, 0}, vec3<tfx::math::angle>{0, 32768, 0}, vec3<tfx::math::angle>{8192, 8192, 8192}}) {
-          scene.place_actor(actor, {500000, -1000, 500000 + distance}, angles);
+          scene.place_actor(actor, eye + vec3d{0, 0, distance}, angles);
           renderer.output.pixels.fill(255);
           scene.draw(renderer, view, 1);
-          auto const count{std::ranges::count_if(renderer.output.pixels, [](auto c){return c != 255;})};
-          if(count < 4) std::cerr << name << " LOD " << lod << " at " << distance << " heading " << angles.y << ": " << count << " pixels\n";
-          require(count >= 4, "real aircraft vanished below its 4K minimum");
+          int count{0};
+          for(int y{960}; y < 1200; ++y) {
+            auto const *row{renderer.output.pixels.data() + y * 3840 + 1800};
+            count += static_cast<int>(std::count_if(row, row + 240, [](auto c){return c != 255;}));
+          }
+          // The 16-pixel disc covers 188 pixels. Nearby aircraft retain a larger silhouette.
+          if(count < 188) std::cerr << name << " LOD " << lod << " at " << distance << " heading " << angles.y << ": " << count << " pixels\n";
+          require(count >= (distance == 150 ? 376 : 188), "aircraft failed its 4K silhouette size check");
           require(scene.warnings.empty(), "aircraft sizing produced scene warnings");
         }
       }

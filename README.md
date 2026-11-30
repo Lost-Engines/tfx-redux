@@ -15,7 +15,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 ## Improvements
 
 - **High-resolution, widescreen graphics.** Play at your window’s resolution, including 4K, while retaining TFX’s original artwork and visual style.
-- **Much longer view distances.** See cities, mountains, fleets and aircraft far beyond the original horizon, with adjustable detail and an option to draw the entire theatre.
+- **Much longer view distances.** See cities, mountains, fleets and aircraft far beyond the original horizon, with adjustable detail and an option to draw the entire theatre. Distant aircraft and missile trails stay visible at high resolutions.
 - **Adjustable field of view.** Change your viewing angle, resolution and draw distance from the in-game Graphics menu.
 - **A fully working virtual cockpit.** Live radar, maps, weapon displays, radio messages and warning lights replace the original static instruments.
 - **Finer aircraft, camera and HUD movement.** Rotations and bearings use more precise angles, making slow turns and the pitch ladder smoother at high resolutions.

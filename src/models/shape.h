@@ -47,6 +47,7 @@ struct shape {
 enum class point_role {
   light,
   object,
+  aircraft,
   particle
 };
 

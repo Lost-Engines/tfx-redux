@@ -35,6 +35,17 @@ int main() try {
   framebuffer image;
   image.resize({1001, 603});
   require(image.pixels.size() == 1001u * 603u, "non-integer render dimensions were lost");
+  for(auto const &size : {vec2<int>{1920, 1200}, vec2<int>{3840, 2160}, vec2<int>{5120, 2160}}) {
+    tfx::models::primitive point{
+      .kind{tfx::models::primitive_kind::point}, .vertices{}, .colour{32}, .pixel_size{1}, .attachment_slot{},
+    };
+    for(double focal : {size.x * .15, size.x * .5}) {
+      point.point_role = tfx::models::point_role::aircraft;
+      require(std::lround(tfx::render::point_diameter(point, size, focal, 12000)) == (size.y == 1200 ? 9 : 16), "aircraft visibility depends on FOV or ultrawide width");
+      point.point_role = tfx::models::point_role::particle;
+      require(std::lround(tfx::render::point_diameter(point, size, focal, 12000)) == (size.y == 1200 ? 6 : 11), "distant missile smoke shrank below one scaled VGA pixel");
+    }
+  }
   // A distant city still reads as two classes of lamps at high resolutions.
   for(auto const &size : {vec2<int>{1920, 1200}, vec2<int>{3840, 2160}}) {
     tfx::models::primitive lamp{

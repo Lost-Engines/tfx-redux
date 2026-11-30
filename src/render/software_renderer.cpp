@@ -307,7 +307,7 @@ void software_renderer::primitive(models::primitive const &source, std::span<mod
     // separate light, particle and whole-object sizing rules.
     double const pixel_scale{std::max(1.0, view.focal_distance / 512.0)};
     if(source.pixel_size) {
-      if(output.size == vec2<int>{screen_width, screen_height} && source.point_role != models::point_role::object) {
+      if(output.size == vec2<int>{screen_width, screen_height} && (source.point_role == models::point_role::light || source.point_role == models::point_role::particle)) {
         for(unsigned int row{0}; row < source.pixel_size; ++row) {
           for(unsigned int col{0}; col < source.pixel_size; ++col) ink(x + static_cast<int>(col), y + static_cast<int>(row), ink_index, source.mode);
         }
@@ -321,7 +321,8 @@ void software_renderer::primitive(models::primitive const &source, std::span<mod
         }
       }
     } else {
-      circle(x, y, static_cast<unsigned int>(std::max(source.radius * view.focal_distance / v.z, std::floor(pixel_scale / 2))), ink_index, source.mode);
+      double const minimum_scale{source.point_role == models::point_role::particle ? std::max(pixel_scale, vga_pixel_scale(output.size)) : pixel_scale};
+      circle(x, y, static_cast<unsigned int>(std::max(source.radius * view.focal_distance / v.z, std::floor(minimum_scale / 2))), ink_index, source.mode);
     }
     return;
   }

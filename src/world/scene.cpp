@@ -343,7 +343,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
     render::model_metrics metrics;
     render::model_render_path path;
     uint8_t rotation_scale;
-    bool minimum_size{false};
+    bool airframe{false};
   };
   std::vector<queued_part> queue;
   render::model_queue native_queue;
@@ -359,34 +359,43 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       // Missile smoke changes from a small sphere to several pixel
       // blocks with distance. These compensate for shrinking particles; the
       // nearest representation is not a higher-detail mesh to hold forever.
-      double const detail_scale{item.name == "smokecld" ? 1 : visual_lod_scale};
-      int16_t const visual_distance{native && detail_scale == 1 ? item.metrics.distance : static_cast<int16_t>(std::clamp((native ? item.metrics.distance : item.depth) * detail_scale, 0.0, 32767.0))};
+      bool const smoke{item.name == "smokecld"};
+      auto const physical_distance{[&]() -> int16_t {
+        if(native) return item.metrics.distance;
+        // The original camera cache measures the longest axis plus a quarter
+        // of the other two, in half world units.
+        auto const delta{vec3<int32_t>{view.transform(item.origin)}};
+        return static_cast<int16_t>(std::min(32767, math::distance_estimate({0, 0, 0}, delta) / 2));
+      }};
+      double const detail_scale{smoke ? 1 : visual_lod_scale};
+      int16_t const visual_distance{smoke || (native && detail_scale == 1) ? physical_distance()
+        : static_cast<int16_t>(std::clamp((native ? item.metrics.distance : item.depth) * detail_scale, 0.0, 32767.0))};
       auto const *detail{detail_scale == 0 ? &item.shape->details.front() : item.shape->detail_for_distance(visual_distance)};
       if(!detail) return;
       double const fog_distance{std::isfinite(view.far_distance) ? view.far_distance : std::hypot(static_cast<double>(map_width), static_cast<double>(map_height)) * cell_units};
       uint8_t const distance_row{native ? item.metrics.colour_row : static_cast<uint8_t>(std::clamp(item.depth * 15 / fog_distance, 0.0, 15.0))};
       bool const shadow{path == render::model_render_path::ground_shadow};
+      auto const object_role{item.airframe ? models::point_role::aircraft : models::point_role::object};
+      auto const paint_dot{[&](unsigned int const size, uint8_t const colour, models::point_role const role){
+        models::primitive const dot{
+          .kind{models::primitive_kind::point}, .vertices{}, .colour{colour},
+          .pixel_size{size}, .attachment_slot{}, .point_role{role},
+        };
+        std::array<models::model_vertex, 1> const centre{{{
+          .position{native ? vec3d{item.camera_origin} / 65536.0 : view.transform(item.origin)}, .uv{0, 0},
+        }}};
+        renderer.primitive(dot, centre, view, {});
+      }};
       // Native shadows retain coloured distant-point LOD. Ordinary
       // silhouettes take the forced-black drawing path below.
-      if(detail && detail->kind >= models::detail_kind::pixel_block) {
+      if(detail->kind >= models::detail_kind::pixel_block) {
         unsigned int const size{detail->kind == models::detail_kind::pixel_block ? 2u : 1u};
-        uint8_t const colour{resources.model_colours(distance_row)[detail->colour]};
+        uint8_t const colour{!native && item.airframe && shadow ? uint8_t{0} : resources.model_colours(distance_row)[detail->colour]};
         if(native && renderer.output.size == vec2<int>{render::screen_width, render::screen_height}) {
           render::model_point(renderer.output, item.camera_origin, view, size, colour);
         } else {
-          models::primitive dot{
-            .kind{models::primitive_kind::point},
-            .vertices{},
-            .colour{colour},
-            .pixel_size{size},
-            .attachment_slot{},
-            .point_role{item.shape->has_surfaces ? models::point_role::object : item.name == "smokecld" ? models::point_role::particle : models::point_role::light},
-          };
-          std::array<models::model_vertex, 1> const point{{{
-            .position{native ? vec3d{item.camera_origin} / 65536.0 : view.transform(item.origin)},
-            .uv{0, 0},
-          }}};
-          renderer.primitive(dot, point, view, {});
+          auto const role{item.airframe || item.shape->has_surfaces ? object_role : models::point_role::light};
+          paint_dot(size, colour, smoke ? models::point_role::particle : role);
         }
         ++parts_drawn;
         ++primitives_drawn;
@@ -418,16 +427,8 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       context.distance = visual_distance;
       // The five night tracer programs return immediately inside a physical
       // exclusion radius. Their outer detail selection still follows mesh LOD.
-      if(std::ranges::contains(night_flak_definitions, item.name)) {
-        if(native) {
-          context.distance = item.metrics.distance;
-        } else {
-          auto const delta{vec3<int32_t>{view.transform(item.origin)}};
-          // Original model distances are measured in half world units.
-          context.distance = static_cast<int16_t>(std::min(32767, math::distance_estimate({0, 0, 0}, delta) / 2));
-        }
-      }
-      if(detail) context.entry_address = detail->offset + 2;
+      if(std::ranges::contains(night_flak_definitions, item.name)) context.distance = physical_distance();
+      context.entry_address = detail->offset + 2;
       context.camera_depth = [&](vec3d const &point){return camera_point(point, 1).z * detail_scale;};
       context.project = [&view, &camera_point, native](vec3d const &v, double const scale){
         auto point{native ? vec3d{v} : camera_point(v, scale)};
@@ -455,14 +456,14 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       auto const geometry{models::interpret(*item.shape, context)};
       warnings.insert(geometry.warnings.begin(), geometry.warnings.end());
       ++parts_drawn;
-      // Measure the projected surface area, not just its bounding box: thin
-      // distant LOD meshes can span several pixels yet cover none of them.
+      // An end-on wing can span several pixels while covering almost no area.
       bool minimum_proxy{false};
-      if(!native && item.minimum_size && item.shape->has_surfaces && !shadow) {
-        double const minimum{render::object_point_diameter(renderer.output.size)};
+      if(!native && item.airframe && item.shape->has_surfaces) {
+        double const minimum{render::aircraft_point_diameter(renderer.output.size)};
         models::primitive const *body{nullptr};
         bool small{true};
-        double area{0};
+        double face_area{0};
+        double longest_line{0};
         for(auto const &primitive : geometry.primitives) {
           if(primitive.kind == models::primitive_kind::point) continue;
           if(!body) body = &primitive;
@@ -485,31 +486,26 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
             previous = vec2d{screen};
           }
           if(!small) break;
-          if(primitive.kind == models::primitive_kind::line) {
-            area += (previous - first).length();
-          } else {
-            area += std::abs(twice_area + previous.x * first.y - previous.y * first.x) / 2;
-          }
-          if(area >= minimum * minimum) {
+          double const face{std::abs(twice_area + previous.x * first.y - previous.y * first.x) / 2};
+          if(primitive.kind == models::primitive_kind::line) longest_line = std::max(longest_line, (previous - first).length());
+          else face_area += face;
+          // Wings and fuselage overlap in projection. One large face can
+          // stand by itself. Allow for overlapping layers when adding faces.
+          if(std::max(face, face_area * .5) + longest_line >= minimum * minimum) {
             small = false;
             break;
           }
         }
         if(body && small) {
-          models::primitive dot{
-            .kind{models::primitive_kind::point},
-            .vertices{},
-            .colour{body->colour},
-            .pixel_size{1},
-            .attachment_slot{},
-            .point_role{models::point_role::object}
-          };
-          std::array<models::model_vertex, 1> const centre{{{
-            .position{view.transform(item.origin)},
-            .uv{0, 0}
-          }}};
-          auto const *colours{body->palette == models::palette_source::direct ? nullptr : &resources.model_colours(body->palette == models::palette_source::fixed ? 0 : distance_row)};
-          renderer.primitive(dot, centre, view, {}, colours);
+          // Use the aircraft's own distant ink through the mesh-to-dot transition.
+          auto const &far_detail{item.shape->details.back()};
+          uint8_t ink{0};
+          if(!shadow) {
+            if(far_detail.kind >= models::detail_kind::pixel_block) ink = resources.model_colours(distance_row)[far_detail.colour];
+            else if(body->palette == models::palette_source::direct) ink = static_cast<uint8_t>(body->colour);
+            else ink = resources.model_colours(body->palette == models::palette_source::fixed ? 0 : distance_row)[body->colour];
+          }
+          paint_dot(1, ink, object_role);
           ++primitives_drawn;
           minimum_proxy = true;
         }
@@ -554,9 +550,13 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
           colour_row = static_cast<uint8_t>(std::clamp(item.depth / 1024.0, 0.0, 15.0));
         }
         auto const *remap{primitive.palette != models::palette_source::direct ? &resources.model_colours(colour_row) : nullptr};
-        if(primitive.pixel_size && (item.name == "smokecld" || (item.shape->has_surfaces && geometry.primitives.size() == 1))) {
+        if((smoke && primitive.kind == models::primitive_kind::point) || (primitive.pixel_size && item.shape->has_surfaces && geometry.primitives.size() == 1)) {
           auto point{primitive};
-          point.point_role = item.name == "smokecld" ? models::point_role::particle : models::point_role::object;
+          point.point_role = smoke ? models::point_role::particle : object_role;
+          if(!native && item.airframe && shadow) {
+            point.colour = 0;
+            remap = nullptr;
+          }
           renderer.primitive(point, vertices, view, texture, remap);
         } else {
           renderer.primitive(primitive, vertices, view, texture, remap, overlay, night_light);
@@ -567,7 +567,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       warnings.insert(item.name + ": " + error.what());
     }
   }};
-  auto const queue_part{[&](models::shape const &shape, model_part const &part, vec3d const &origin, mat3d const &rotation, math::angle const heading, vec3<math::angle> const &angles, vec3<int32_t> const &camera_origin, render::model_render_path const path = render::model_render_path::scaled, part_delivery const delivery = part_delivery::queued, bool const minimum_size = false){
+  auto const queue_part{[&](models::shape const &shape, model_part const &part, vec3d const &origin, mat3d const &rotation, math::angle const heading, vec3<math::angle> const &angles, vec3<int32_t> const &camera_origin, render::model_render_path const path = render::model_render_path::scaled, part_delivery const delivery = part_delivery::queued, bool const airframe = false){
     auto const metrics{render::measure_model(camera_origin, shape.sort_depth_bias)};
     double const depth{view.transform(origin).z};
     queued_part item{
@@ -585,7 +585,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       .metrics{metrics},
       .path{path},
       .rotation_scale{part.rotation_mode ? part.rotation_mode : uint8_t{1}},
-      .minimum_size{minimum_size},
+      .airframe{airframe},
     };
     if(native && delivery == part_delivery::immediate) {
       auto const slot{native_queue.scratch_slot()};
@@ -709,7 +709,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
     for(auto const &draw : output.draws) {
       bool const shadow{draw.kind == part_draw_kind::ground_shadow};
       auto const shadow_placement{shadow ? place_model_shadow(projection, assembly, shadow_ground_height, actor.state.bounding_radius()) : std::optional<model_placement>{}};
-      if(shadow && (!shadow_placement || !shadow_placement->visible)) continue;
+      if(shadow && (!shadow_placement || ((native || !actor.aircraft) && !shadow_placement->visible))) continue;
       auto const &part{draw.part};
       if(part.name.empty()) continue;
       try {
@@ -719,7 +719,10 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
         auto const origin{(shadow || (native && draw.placement != part_position::assembly_origin)) ? vec3d{effect_position(placement.position, vec3<int32_t>{position})} : position + rotation * draw.anchor};
         double const depth{view.transform(origin).z};
         if(!native && (depth < -cell_units || depth > view.far_distance + cell_units)) continue;
-        queue_part(shape, part, origin, rotation * (native ? math::rotation(part.rotation) : render::continuous_rotation(part.rotation)), 0, model_orientation(angles, part), placement.camera_origin, shadow ? render::model_render_path::ground_shadow : render::model_render_path::scaled, draw.delivery, actor.aircraft && !shadow);
+        // Retail aircraft put the fuselage in slot zero. Some use a separate
+        // shadow model. Cockpit, stores and damage overlays keep their geometry.
+        bool const airframe{actor.aircraft && (draw.slot == 0 || shadow)};
+        queue_part(shape, part, origin, rotation * (native ? math::rotation(part.rotation) : render::continuous_rotation(part.rotation)), 0, model_orientation(angles, part), placement.camera_origin, shadow ? render::model_render_path::ground_shadow : render::model_render_path::scaled, draw.delivery, airframe);
       } catch(std::exception const &error) {
         warnings.insert(part.name + ": " + error.what());
       }

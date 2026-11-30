@@ -1846,6 +1846,12 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   if(!inspect || flight_steps || flight_frames) restart();
 #ifndef NDEBUG
   std::vector<tfx::world::scene_handle> capture_actors;
+  auto const create_staged_actor{[&](std::string const &definition, vec3d const &position, vec3<tfx::math::angle> const &angles){
+    bool const aircraft{std::ranges::any_of(profiles, [&](auto const &profile){
+      return profile.kind == tfx::actors::profile_kind::aircraft && profile.definition == definition;
+    })};
+    return scene.create_actor(definition, position, angles, aircraft);
+  }};
   if(capture) {
     auto const staged_orientation{player_render_basis};
     // Mission launch normally snaps X/Z to tile centres. Photographic poses
@@ -1896,7 +1902,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }
     for(auto const event : capture->player_events) scene.actor_event(player_visual, event);
     for(auto const &actor : capture->actors) {
-      auto const handle{scene.create_actor(actor.definition, actor.position, actor.angles)};
+      auto const handle{create_staged_actor(actor.definition, actor.position, actor.angles)};
       capture_actors.push_back(handle);
       if(actor.entry) scene.actor_event(handle, actor.entry);
     }

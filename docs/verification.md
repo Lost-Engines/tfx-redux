@@ -216,6 +216,15 @@ selection now measures projected surface area: the previous bounding box missed
 thin MiG-21, MiG-29 and F-16 silhouettes that covered zero or one pixel. The
 real-model visibility probe includes these aircraft across the LOD transitions.
 
+The valley-intercept check places a tail-on MiG-29 at the same range and
+relative height as capture 02, with clear ground beneath it. It checks the
+aircraft and its shadow separately for diameter, round edges and palette
+colour at 1920×1200 and 3840×2160, two fields of view and three LOD settings.
+Six aircraft are also viewed from four angles through their mesh-to-dot
+transitions. At 4K each covers at least the area of the sixteen-pixel disc.
+The same probe renders the original missile smoke at 700, 1,500 and 2,600
+world units to check the four-block, two-pixel and single-pixel stages.
+
 Redux trail emission uses the actual camera instead of the DOS 4000-unit
 player radius, and the 8000-unit cleanup radius no longer deletes visible distant
 puffs. Full coordinates avoid word-wrap aliases. The 200-slot pool and authored
