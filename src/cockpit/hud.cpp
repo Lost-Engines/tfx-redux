@@ -48,6 +48,11 @@ void hud::draw_radio(render::software_renderer &renderer, std::string_view const
   renderer.clipping = render::raster_clip::viewport({0, 0}, {render::screen_width - 1, render::screen_height - 1});
   numbers.draw_radio(renderer, message, false);
 }
+void hud::draw_range_cue(render::software_renderer &renderer, vec2<int16_t> const &offset, vector_hud *const optical, render::framebuffer *const coverage) const {
+  renderer.clipping = render::raster_clip::viewport({0, 0}, {render::screen_width - 1, render::screen_height - 1});
+  capture_hud capture{renderer.output, optical};
+  renderer.text(math::signed_word(static_cast<uint16_t>(96 + offset.x)), math::signed_word(static_cast<uint16_t>(73 + offset.y)), assets.in_range_label, 6, coverage);
+}
 hud_animation hud::animation() const {
   return {
     .warnings{warnings.state()},
@@ -62,10 +67,7 @@ hud_effects hud::draw(render::software_renderer &renderer, hud_selection &select
   renderer.clipping = render::raster_clip::viewport({0, 0}, {render::screen_width - 1, render::screen_height - 1});
   redraw_phase = state.redraw_phase;
   auto const &offset{state.instruments.offset};
-  if(state.in_range) {
-    capture_hud capture{renderer.output, optical};
-    renderer.text(math::signed_word(static_cast<uint16_t>(96 + offset.x)), math::signed_word(static_cast<uint16_t>(73 + offset.y)), assets.in_range_label, 6, coverage);
-  }
+  if(state.in_range) draw_range_cue(renderer, offset, optical, coverage);
   auto const fuel{numbers.draw(renderer, {
     .elapsed_ticks{state.ticks},
     .clock_offset{state.clock_offset},

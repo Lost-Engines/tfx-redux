@@ -1930,6 +1930,17 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       scene.queue_actor(weapon_visuals[shot->state.weapon][shot->state.secondary], vec3d{shot->state.position} / tfx::actors::position_unit, shot->state.angles, &camera_anchor, tfx::world::submission_phase::before_actors);
     }
   }};
+  auto const target_in_weapon_range{[&]{
+    vec3<int32_t> target;
+    if(ground_designation) target = designated_point;
+    else if(radar.selected && air_simulation.aircraft()[*radar.selected]) target = air_simulation.aircraft()[*radar.selected]->flight.pose.position;
+    else return false;
+    // Native 0x80320 reads the selected pylon even in cannon/NAV mode.
+    unsigned int const index{armament.selected < 0 ? 0u : armament.pylons[static_cast<unsigned int>(armament.selected)].weapon};
+    auto const &weapon{tables.weapons.at(index < tables.weapons.size() ? index : 0u)};
+    int32_t const distance{tfx::math::distance_estimate(player.integer_position, {target.x >> 8, target.y >> 8, target.z >> 8})};
+    return distance != 0 && distance < weapon.range;
+  }};
   auto const draw_instruments{[&](tfx::render::software_renderer &target_renderer, std::optional<std::string> const &radio_window, bool const virtual_panel = false){
     render::preview_state instrument_frame{instruments, paused};
     render::preview_state scenes_frame{scene_displays, paused};
@@ -2033,20 +2044,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     };
     state.targets = map_targets;
     if(landing.value().enabled) state.landing_cell.emplace(vec2<int16_t>{landing.value().cell});
-    std::optional<vec3<int32_t>> range_target;
-    if(ground_designation) {
-      range_target.emplace(designated_point.x >> 8, designated_point.y >> 8, designated_point.z >> 8);
-    } else if(radar.selected && air_simulation.aircraft()[*radar.selected]) {
-      auto const &target{air_simulation.aircraft()[*radar.selected]->flight.pose.position};
-      range_target.emplace(target.x >> 8, target.y >> 8, target.z >> 8);
-    }
-    // Native 0x80320 reads the selected pylon even in cannon/NAV mode.
-    unsigned int const range_weapon_index{armament.selected < 0 ? 0u : armament.pylons[static_cast<unsigned int>(armament.selected)].weapon};
-    auto const &range_weapon{tables.weapons.at(range_weapon_index < tables.weapons.size() ? range_weapon_index : 0u)};
-    if(range_target) {
-      int32_t const distance{tfx::math::distance_estimate(player.integer_position, *range_target)};
-      state.in_range = distance != 0 && distance < range_weapon.range;
-    }
+    state.in_range = !virtual_panel && target_in_weapon_range();
     if(radio_window) state.radio_message = *radio_window;
     auto const result{instrument_frame->draw(target_renderer, selection_frame.value(), state, random_frame.value(), nullptr, [&](tfx::cockpit::display_side const side, tfx::cockpit::display_page const page, tfx::cockpit::mfd_state const &display){
       tfx::cockpit::scene_camera_state camera_state{
@@ -2606,6 +2604,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         optical.focal_distance = tfx::cockpit::vector_hud::glass_focal_distance;
         optical.point_focal_distance = optical.focal_distance;
         draw_aiming(optical, true, true);
+        if(target_in_weapon_range()) instruments.draw_range_cue(renderer, {0, 0}, &hud_vectors);
       } else if(!designator_view && (callback == 0x806dc || callback == 0x80718 || callback == 0x80758)) draw_aiming(view, callback != 0x80758);
       bool const hide_external_information{!designator_view && callback == 0x80794 && !options.flight_information};
       // Several loss/ejection viewports have no display callback at all.
