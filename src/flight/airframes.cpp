@@ -1,5 +1,6 @@
 #include "aerodynamic_airframes.h"
 #include "airframes.h"
+#include "basic_parameters.h"
 #include <cmath>
 #include <optional>
 #include <stdexcept>
@@ -62,7 +63,7 @@ std::array<airframe, 3> load_airframes(std::span<uint8_t const> const executable
     preset_literals const literals{source, starts[aircraft], ends[aircraft]};
     auto &profile{result[aircraft]};
     profile.stores.aircraft = static_cast<player_aircraft>(aircraft + 1);
-    profile.stores.fuel_capacity = literals.number(0x14850);
+    profile.stores.fuel_capacity = basic_parameters(profile.stores.aircraft).fuel_capacity;
     for(unsigned int slot{0}; slot != store_slots; ++slot) {
       for(unsigned int axis{0}; axis != coordinates.size(); ++axis) profile.mounts[slot][axis] = literals.number(coordinates[axis] + slot * 8u);
     }

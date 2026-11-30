@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
+#include "flight/basic_parameters.h"
 #include "flight/fuel.h"
 #include "flight/player_flight.h"
 
@@ -63,36 +64,46 @@ void check_engines() {
   near(tfx::flight::fuel_flow_kg_per_second(efa, 1, 0, 1, 21) * 3600, 1260, "running engine idle floor at ceiling");
 }
 
+void check_capacity(player_aircraft const aircraft, double const internal, double const external) {
+  tfx::flight::arcade_state state{.aircraft{aircraft}};
+  tfx::flight::initialise_arcade(state, {}, {}, 0, true);
+  near(state.fuel, internal, "initial internal fuel");
+  near(state.fuel_capacity, internal, "internal fuel capacity");
+  near(state.extra_fuel_capacity, external, "external gauge capacity");
+  tfx::flight::consume_basic_fuel(state, 0);
+  near(state.fuel_readout, static_cast<int>(9999 * internal / (internal + external)), "full internal tank on the cockpit gauge");
+}
+
 void check_tanks() {
   tfx::flight::player_flight player;
   auto &profile{player.physical.aircraft.stores_and_mounts.stores};
   profile.aircraft = player_aircraft::eurofighter;
-  profile.fuel_capacity = 4000;
+  profile.fuel_capacity = tfx::flight::basic_parameters(profile.aircraft).fuel_capacity;
   tfx::flight::loadout tanks;
   for(auto const slot : {2, 5}) {
     tanks[slot].occupied = true;
     tanks[slot].properties.fuel_tank = true;
   }
-  player.basic.flight.fuel = 5600;
+  player.basic.flight.fuel = 6100;
   player.update_stores(tanks);
-  near(player.physical.stores.fuel_capacity, 5600, "capacity with the fitted pair");
+  near(player.physical.stores.fuel_capacity, 6100, "capacity with the fitted pair");
   player.basic.flight.fuel = 5100;
   player.update_stores({});
-  near(player.basic.flight.fuel, 4000, "jettison with fuel in the pair");
-  player.basic.flight.fuel = 3200;
+  near(player.basic.flight.fuel, 4500, "jettison with fuel in the pair");
+  player.basic.flight.fuel = 4300;
   player.update_stores(tanks);
-  near(player.physical.powerplant.fuel, 3200, "fitting tanks in flight created fuel");
+  near(player.physical.powerplant.fuel, 4300, "fitting tanks in flight created fuel");
   player.update_stores({});
-  near(player.physical.powerplant.fuel, 3200, "jettison discarded internal fuel");
-  tfx::flight::arcade_state basic;
-  tfx::flight::initialise_arcade(basic, {}, {}, 0, true);
-  near(basic.fuel_capacity + basic.extra_fuel_capacity, 5600, "Eurofighter cockpit gauge full scale");
+  near(player.physical.powerplant.fuel, 4300, "jettison discarded internal fuel");
 }
 
 } // anonymous namespace
 
 int main() try {
   check_engines();
+  check_capacity(player_aircraft::eurofighter, 4500, 1600);
+  check_capacity(player_aircraft::nighthawk, 8546, 0);
+  check_capacity(player_aircraft::raptor, 8200, 0);
   check_tanks();
   return EXIT_SUCCESS;
 } catch(std::exception const &error) {

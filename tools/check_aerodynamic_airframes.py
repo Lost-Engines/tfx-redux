@@ -24,10 +24,11 @@ other=[0x140a8,0x14078,0x14128,0x140c0,0x14070,0x14120,0x14118,0x8d28,0x8d30,0x1
 actual=subprocess.check_output([str((a.build/'aerodynamic_airframe_probe').resolve()),str(data)],text=True).splitlines();assert len(actual)==3
 inputs=[];expected=[];fixtures=[]
 calibration_fields=[0x141a8,0x14198,0x14178,0x14148,0x14088,0x14228,0x14140,0x14080,0x8cd0,0x14258]
-for craft in range(3):
+for craft, capacity_kg in enumerate((4500, 8546, 8200)):
     im=NativeReference(data);im.call(0xde851);backend=hardware_tangent(im,a.build)
     im.write(0x11b2a,'<H',craft);im.write(0x1345e,'<9h',32767,0,0,0,32767,0,0,0,32767);im.write(0x13444,'<i',400);im.write(0x1347a,'<B',1);im.write(0x13428,'<f',-800)
     im.call(0x95f3c,limit=2000000)
+    im.write(0x14850, '<d', capacity_kg)  # Redux uses the production aircraft capacities.
     wanted=[im.read(offset,'<Q')[0] for offset in (0x142c8,0x14258,0x14850)]
     wanted += [im.read(base+slot*8,'<Q')[0] for slot in range(10) for base in (0x13bd0,0x13c20,0x13c70)]
     wanted += [im.read(offset,'<Q')[0] for offset in geometry+coefficients+other]+[im.read(0x8cd8+craft,'<B')[0]]
@@ -50,4 +51,4 @@ for index,(row,line,wanted) in enumerate(zip(inputs,output,expected)):
     observed=list(map(int,line.split()));assert observed==wanted,(index,observed,wanted)
     if index%7==0:fixtures.append(' '.join(map(str,row+wanted)))
 if a.record:a.record.write_text('\n'.join(fixtures)+'\n')
-print(f'All three complete decoded aerodynamic aircraft profiles and {len(inputs)} full-initializer pitch calibrations agree; explicit hardware FPTAN')
+print(f'All three aerodynamic aircraft profiles agree with the Redux fuel capacities and original dynamics, including {len(inputs)} pitch calibrations.')

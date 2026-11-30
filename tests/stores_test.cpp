@@ -26,22 +26,23 @@ auto main()->int try {
     .aircraft{tfx::flight::player_aircraft::eurofighter},
     .moment_a{1000},
     .moment_b{2000},
-    .fuel_capacity{4000},
+    .fuel_capacity{4500},
   };
   auto effects{tfx::flight::accumulate_stores(airframe, stores)};
   require(effects.mass_kg == 100 && effects.drag == 0.25, "store mass/drag contribution differs");
   require(effects.moment_a == 500 && effects.moment_b == 1000, "mounted-store moment contributions differ");
   require(effects.total_moment_a == 1500 && effects.total_moment_b == 3000, "airframe plus store moments differ");
-  require(effects.fuel_capacity == 4000 && !effects.fuel_tank, "ordinary stores changed internal fuel capacity");
+  require(effects.fuel_capacity == 4500 && !effects.fuel_tank, "ordinary stores changed internal fuel capacity");
   for(auto const slot : {2, 5}) {
     stores[slot].occupied = true;
     stores[slot].properties.fuel_tank = true;
   }
   effects = tfx::flight::accumulate_stores(airframe, stores);
-  require(effects.fuel_capacity == 5600 && effects.fuel_tank, "Eurofighter wing tank pair should add 1,600 kg");
+  require(effects.fuel_capacity == 6100 && effects.fuel_tank, "Eurofighter wing tank pair should add 1,600 kg");
   airframe.aircraft = tfx::flight::player_aircraft::nighthawk;
+  airframe.fuel_capacity = 8546;
   effects = tfx::flight::accumulate_stores(airframe, stores);
-  require(effects.fuel_capacity == 4000 && effects.fuel_tank, "Eurofighter tank capacity applied to another aircraft");
+  require(effects.fuel_capacity == 8546 && effects.fuel_tank, "Eurofighter tank capacity applied to another aircraft");
   for(auto &store : stores) store.occupied = false;
   effects = tfx::flight::accumulate_stores(airframe, stores);
   require(effects.mass_kg == 0 && effects.drag == 0 && !effects.fuel_tank && effects.total_moment_a == 1000, "unoccupied stores must not contribute");

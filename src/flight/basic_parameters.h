@@ -5,8 +5,7 @@
 
 namespace tfx::flight {
 
-// Shared original Arcade/Simple aircraft coefficients. The full aerodynamic
-// models have additional tables; these are the basic-model preset consumers.
+// Arcade/Simple aircraft coefficients and settings shared with aerodynamic flight.
 struct basic_aircraft_parameters {
   float low_stall_mach;
   float low_altitude;
@@ -20,7 +19,7 @@ struct basic_aircraft_parameters {
   float maximum_speed_base_altitude;
   float gear_height;
   double stall_metres_per_second;
-  double fuel_capacity;
+  double fuel_capacity; // Internal fuel in kilograms, across all four flight models.
   double dry_thrust_fraction;
   uint8_t afterburner_stages;
   double maximum_g;
