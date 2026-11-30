@@ -39,7 +39,7 @@ public:
   statement const *advance(scene_counters counters, scene_input &input,
     std::optional<vec2<int16_t>> const &position = {});
   void press(uint8_t scan, bool control);
-  void complete();
+  void complete_flight();
   void return_to_enrolment();
   void cancel_launch();
   variables &values();

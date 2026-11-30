@@ -125,7 +125,7 @@ void play_game(resources::archive const &game, resources::executable_tables cons
           return;
         }
         for(auto const &[name, value] : campaign) frontend.values()[name] = std::bit_cast<uint32_t>(value);
-        frontend.complete();
+        frontend.complete_flight();
         return;
       }
     }

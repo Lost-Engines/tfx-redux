@@ -4262,9 +4262,12 @@ disposable DOS-format pilot before Hop 1, uses the original DEFAULT/DONE arming
 controls, follows the successful debrief and enters Hop 2 with the actual kill,
 score and mission-count variables. That run completes the engagement after
 434 observed frames; its real timer means the count is not a golden constant.
-No damage, result, hit or mission-completion value is injected. FWS's original
-SPOS belongs to training graduation, so the check verifies the pre-hop pilot
-file remains unchanged instead of inventing a per-hop autosave.
+No damage, result, hit or mission-completion value is injected. On a normal
+flight return with the campaign variable `arcade` set to zero, DOS `0x723ec`
+requests a pilot save. The launch bridge at `0xb285b` writes the flight results
+and the current script position before the debrief. Loading that pilot after
+Hop 1 resumes the debrief, awards its score bonus once and leads into Hop 2.
+The training script saves the pilot's promotion separately at graduation.
 
 The complete input-driven comparison exposed a separate host omission: native
 store release retains its inventory when `arcade != 0 && simulator == 0`. That
@@ -4331,7 +4334,7 @@ equivalence.
 All **185 regressions** pass in development, Release and ASan/UBSan after these
 changes. The private-window training check also completes a natural AMRAAM kill,
 objective/FINISH, original debrief and the next training hop with the actual
-campaign score/kill counters; the pre-graduation pilot file remains unchanged.
+campaign score and kill counters. Quitting during Hop 2 preserves the Hop 1 save.
 
 
 ### Release feedback, launch notices and final-frame retirement

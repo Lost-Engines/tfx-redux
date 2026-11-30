@@ -67,9 +67,11 @@ statement const *frontend::advance(scene_counters const counters, scene_input &i
     palette = pilot->colours();
     if(done) {
       selected_slot = pilot->slot();
-      if(pilot->recalled()) parser.restore(*pilot->recalled());
-      // Native enrolment writes the current (possibly restored) statement before its caller advances.
-      store.write(*selected_slot, false, schema, parser.snapshot());
+      if(pilot->recalled()) {
+        parser.restore(*pilot->recalled());
+      } else {
+        store.write(*selected_slot, false, schema, parser.snapshot());
+      }
       pilot.reset();
       parser.complete();
     }
@@ -159,7 +161,11 @@ void frontend::press(uint8_t const scan, bool const control) {
   if(scores) scores->press(scan);
   if(planner) planner->press(scan);
 }
-void frontend::complete() {
+void frontend::complete_flight() {
+  // DOS 0x723ec requests the save and 0xb285b writes it at the suspended launch statement.
+  if(selected_slot && std::get<uint32_t>(state.at("arcade")) == 0) {
+    store.write(*selected_slot, false, schema, parser.snapshot());
+  }
   parser.complete();
 }
 variables &frontend::values() {

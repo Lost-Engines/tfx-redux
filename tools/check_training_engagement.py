@@ -3,7 +3,7 @@
 
 GDB observes owners, targeting and results; all controls arrive through X11.
 --campaign restores a disposable pilot immediately before Hop 1, then checks
-arming, combat, debrief and the original next-hop handoff. The supplied save
+arming, combat, debrief and a fresh launch into Hop 2. The supplied save
 sets no combat outcome. No original installation is modified.
 """
 import argparse
@@ -14,7 +14,7 @@ import struct
 import subprocess
 import tempfile
 import time
-from window_input import confirm_flight_quit
+from window_input import click_game_pixel,confirm_flight_quit
 
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--data-dir',type=Path,default=Path('../tfx-reverse/installs/cd_1994_09/TFX'))
@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory(prefix='tfx-training-engagement-') as temporary
   for variable in program['variables']:
    value=values.get(variable['name'],'' if variable['string_value']else 0)
    pilot.extend(str(value).encode().ljust(21,b'\0')if variable['string_value']else struct.pack('<I',value))
+  pilot[20]=0x7e  # DOS saves can contain old bytes after the name's terminator.
   pilot.extend(bytes((30-len(program['variables']))*4));pilot.extend(struct.pack('<3H',0,function,5))
   (install/'TFXSAV.0').write_bytes(pilot)
  observer=root/'timing.gdb'
@@ -146,7 +147,7 @@ run
   for name in ('WAYLAND_DISPLAY','XDG_SESSION_TYPE','DBUS_SESSION_BUS_ADDRESS'):env.pop(name,None)
   def host(*command):return subprocess.run(command,env=env,timeout=5,check=True,capture_output=True,text=True)
   checked=0
-  for mission in (501,):
+  for mission in ((501,502) if a.campaign else (501,)):
    log_path=root/f'{mission}.log'
    with log_path.open('w') as log:
     # Separate read handles keep observation from seeking GDB's shared
@@ -176,6 +177,18 @@ run
      raise RuntimeError(label+': '+str(current[-4:])+'\n'+output()[-4000:])
     def tap(key):
      host('xdotool','keydown',key);time.sleep(.15);host('xdotool','keyup',key)
+    def accept_loadout(fit_defaults=False):
+     button_y=191  # Redux uses the actual cursor position on the arming buttons.
+     time.sleep(1)
+     if fit_defaults:
+      click_game_pixel(env,window,101,button_y)
+      time.sleep(.2)  # Let the arming screen observe the release between clicks.
+     click_game_pixel(env,window,200,button_y)
+    def quit_flight():
+     host('xdotool','keydown','Shift_L');tap('q');host('xdotool','keyup','Shift_L')
+     confirm_flight_quit(env,window);game.wait(timeout=15)
+     if game.returncode:
+      raise RuntimeError('flight failed:\n'+output()[-4000:])
     def await_text(text,timeout=30):
      deadline=time.monotonic()+timeout
      while time.monotonic()<deadline and game.poll() is None:
@@ -191,14 +204,22 @@ run
      while time.monotonic()<deadline and game.poll() is None:
       title=host('xdotool','getwindowname',window).stdout
       if 'Arming' in title:break
-      time.sleep(.05)
+      if mission==502:tap('space')  # Advance the saved Hop 1 debrief.
+      else:time.sleep(.05)
      if 'Arming' not in title:
       raise RuntimeError('arming was not reached: '+title+'\n'+output()[-5000:])
-     time.sleep(1)
-     for x in (202,394):
-      host('xdotool','mousemove','--window',window,str(x),'398');time.sleep(.15)
-      host('xdotool','mousedown','1');time.sleep(.15);host('xdotool','mouseup','1');time.sleep(.2)
+     if mission==501:
+      assert (install/'TFXSAV.0').read_bytes()==pilot,'loading the pilot rewrote the existing save'
+     else:
+      resumed=next(json.loads(line[6:]) for line in output().splitlines() if line.startswith('ENTRY '))
+      assert resumed['mission']=='miss502' and resumed['values']==continued,('Hop 2 after restart',resumed,continued)
+     accept_loadout(fit_defaults=mission==501)
     wait_for(lambda row:True,'initial flight')
+    if mission==502:
+     quit_flight()
+     assert (install/'TFXSAV.0').read_bytes()==checkpoint,'quitting the resumed flight changed the checkpoint'
+     print('New process loaded the same pilot and entered Hop 2 with the original campaign values',flush=True)
+     continue
     if a.recording:tap('alt+v')
     tap('Return')
     tap('t')
@@ -252,16 +273,15 @@ run
      assert inherited['pylons']==ended['pylons'],('retained live inventory',inherited,ended)
      continued=entries[1]['values']
      assert continued['a2akills']>=1 and continued['num_miss']>=1 and continued['score']>0 and continued['mission']==502,continued
-     # FWS's SPOS belongs to training graduation, not each hop. Do not invent
-     # a per-hop autosave merely to satisfy this integration check.
-     assert (install/'TFXSAV.0').read_bytes()==pilot,'unexpected per-hop save rewrite'
-     time.sleep(1);tap('Escape')
+     checkpoint=(install/'TFXSAV.0').read_bytes()
+     mission_function=next(i for i,f in enumerate(program['functions']) if f['name']=='mission')
+     # On flight return, DOS records the launch statement and the Hop 1 caller in FWS.
+     assert struct.unpack('<5H',checkpoint[len(pilot)-6:])==(1,function,8,mission_function,2),'wrong Hop 1 checkpoint'
+     accept_loadout()
      wait_for(lambda row:row[0]==0,'next hop enters flight')
-    host('xdotool','keydown','Shift_L');host('xdotool','keydown','q');time.sleep(.15)
-    host('xdotool','keyup','q');host('xdotool','keyup','Shift_L')
-    confirm_flight_quit(env,window);game.wait(timeout=15)
-    if game.returncode:
-     raise RuntimeError('flight failed:\n'+output()[-4000:])
+    quit_flight()
+    if a.campaign:
+     assert (install/'TFXSAV.0').read_bytes()==checkpoint,'quitting Hop 2 replaced the Hop 1 checkpoint'
   print(f'Private X11 training engagement passed: {checked} real frames, AMRAAM lock/release, enemy loss, objective completion, successful FINISH'+('; original pilot/arming/debrief, next-hop campaign values and retained position/Mach/WEAPONS/inventory state'if a.campaign else ''))
  finally:
   for process in (game,display):
