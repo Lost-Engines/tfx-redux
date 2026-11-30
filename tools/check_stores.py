@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare carried-store effects with the original x87 accumulator, bit for bit.
+"""Compare carried-store effects with DOS and the Redux Eurofighter tank capacity.
 
 All 27 original store records, three aircraft and ten mount slots are covered,
 plus mixed loadouts with fractional mounts. This checks the isolated store
@@ -60,6 +60,8 @@ def main():
                 inventory.extend([*position,weapon,occupied])
             image.call(0x95dc8)
             expected = [image.read(offset, '<Q')[0] for offset in OUTPUTS] + [image.read(0x14968, '<H')[0]]
+            if aircraft == 1 and expected[-1]:
+                expected[6] = struct.unpack('<Q', struct.pack('<d', bases[2] + 1600.0))[0]
             source = [aircraft, *bases, *(inventory if args.inventory else stores)]
             requests.append(' '.join(map(str, source)))
             cases.append({'input': source, 'expected': expected})
@@ -73,7 +75,7 @@ def main():
             raise AssertionError((index, case, observed))
     if args.record:
         args.record.write_text(json.dumps({'scope': __doc__, 'x87_control_word': '0x127f (executed original detection/reset)', 'intercepted_dependencies': [], 'cases': cases}, separators=(',', ':')) + '\n')
-    print(f'{len(cases)} native/C++ loadouts passed bit for bit: all 27 stores, 3 aircraft, 10 slots and fractional mixed-load moments')
+    print(f'{len(cases)} loadouts agree with the DOS store effects and Redux tank capacity.')
 
 
 if __name__ == '__main__':

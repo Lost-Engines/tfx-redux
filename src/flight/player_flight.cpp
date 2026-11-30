@@ -1,4 +1,5 @@
 #include "player_flight.h"
+#include <algorithm>
 #include <utility>
 #include "flight/gear_controls.h"
 #include "flight/player_frame.h"
@@ -65,6 +66,15 @@ void player_flight::initialise(aerodynamic_airframe const &aircraft, loadout con
   automatic = {};
   ejection.reset();
   measured_speed_q8 = 0;
+}
+
+void player_flight::update_stores(loadout const &stores) {
+  physical.mounted_stores = stores;
+  physical.stores = accumulate_stores(physical.aircraft.stores_and_mounts.stores, stores);
+  // External fuel is used first. Removing the tanks spills only what was
+  // still in them, while fitting tanks in flight adds capacity only.
+  basic.flight.fuel = std::min(basic.flight.fuel, physical.stores.fuel_capacity);
+  physical.powerplant.fuel = basic.flight.fuel;
 }
 
 void player_flight::select_model(aerodynamic_model const model) {

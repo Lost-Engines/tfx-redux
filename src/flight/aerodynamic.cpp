@@ -86,7 +86,7 @@ aerodynamic_flight initialise_aerodynamic_flight(aerodynamic_airframe const &air
   initialise_aerodynamic_wind(state.wind, wind_parameters, random, initial.wind, false);
   state.stores = accumulate_stores(state.aircraft.stores_and_mounts.stores, stores);
   state.powerplant.fuel_capacity = state.aircraft.stores_and_mounts.stores.fuel_capacity;
-  state.powerplant.extra_fuel_capacity = state.aircraft.stores_and_mounts.stores.aircraft == player_aircraft::eurofighter ? state.powerplant.fuel_capacity : 0;
+  state.powerplant.extra_fuel_capacity = external_fuel_capacity_kg(aircraft.stores_and_mounts.stores.aircraft);
   state.powerplant.fuel = state.stores.fuel_capacity;
   aerodynamic_start_state start{
     .stores{state.stores},

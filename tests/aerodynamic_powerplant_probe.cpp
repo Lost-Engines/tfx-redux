@@ -82,7 +82,7 @@ int main(int const argc, char const *const argv[]) try {
     for(auto const value : {static_cast<unsigned int>(state.engine_condition[0]), static_cast<unsigned int>(state.engine_condition[1]), static_cast<unsigned int>(state.afterburner), static_cast<unsigned int>(state.afterburner_control), static_cast<unsigned int>(state.afterburner_display), static_cast<unsigned int>(static_cast<uint16_t>(state.fuel_readout)), static_cast<unsigned int>(random.low), static_cast<unsigned int>(random.high), static_cast<unsigned int>(stopped)}) values.push_back(value);
     if(argc == 2) {
       for(auto const value : values) {
-        if(!tfx::test::fixture_matches(input, value)) throw std::runtime_error{"native aerodynamic powerplant differs"};
+        if(!tfx::test::fixture_matches(input, value)) throw std::runtime_error{"aerodynamic powerplant differs"};
       }
     } else {
       for(auto const value : values) std::cout << value << ' ';
@@ -91,7 +91,7 @@ int main(int const argc, char const *const argv[]) try {
     ++cases;
   }
   if(!cases) throw std::runtime_error{"no aerodynamic powerplant cases"};
-  if(argc == 2) std::cout << cases << " native aerodynamic powerplant fixtures agree\n";
+  if(argc == 2) std::cout << cases << " aerodynamic powerplant fixtures agree\n";
   return EXIT_SUCCESS;
 } catch(std::exception const &error) {
   std::cerr << error.what() << '\n';

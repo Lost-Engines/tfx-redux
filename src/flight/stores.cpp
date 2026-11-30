@@ -4,7 +4,6 @@ namespace tfx::flight {
 
 store_effects accumulate_stores(airframe_load const &airframe, loadout const &stores) {
   // Preserve the original slot order and round each contribution to double.
-  double constexpr external_tank_multiplier{2};
   store_effects result;
   for(auto const &store : stores) {
     if(!store.occupied) continue;
@@ -21,7 +20,7 @@ store_effects accumulate_stores(airframe_load const &airframe, loadout const &st
   result.total_moment_a = airframe.moment_a + result.moment_a;
   result.total_moment_b = airframe.moment_b + result.moment_b;
   result.fuel_capacity = airframe.fuel_capacity;
-  if(airframe.aircraft == player_aircraft::eurofighter && result.fuel_tank) result.fuel_capacity *= external_tank_multiplier;
+  if(result.fuel_tank) result.fuel_capacity += external_fuel_capacity_kg(airframe.aircraft);
   return result;
 }
 

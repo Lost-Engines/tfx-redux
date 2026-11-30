@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "flight/aircraft.h"
 
 namespace tfx::flight {

@@ -164,6 +164,8 @@ add_library(tfx_core
   src/flight/aerodynamic_surfaces.h
   src/flight/aerodynamic_powerplant.cpp
   src/flight/aerodynamic_powerplant.h
+  src/flight/fuel.cpp
+  src/flight/fuel.h
   src/flight/aerodynamic_coefficients.cpp
   src/flight/aerodynamic_coefficients.h
   src/flight/aerodynamic_airdata.cpp
@@ -1343,7 +1345,7 @@ if(BUILD_TESTING)
   add_executable(aerodynamic_powerplant_probe tests/aerodynamic_powerplant_probe.cpp)
   target_link_libraries(aerodynamic_powerplant_probe PRIVATE tfx_core)
   configure_first_party(aerodynamic_powerplant_probe)
-  add_test(NAME flight.native_aerodynamic_powerplant COMMAND aerodynamic_powerplant_probe "${PROJECT_SOURCE_DIR}/tests/fixtures/aerodynamic_powerplant.txt")
+  add_test(NAME flight.redux_aerodynamic_powerplant COMMAND aerodynamic_powerplant_probe "${PROJECT_SOURCE_DIR}/tests/fixtures/aerodynamic_powerplant.txt")
 
   add_executable(aerodynamic_coefficients_probe tests/aerodynamic_coefficients_probe.cpp)
   target_link_libraries(aerodynamic_coefficients_probe PRIVATE tfx_core)
@@ -1747,7 +1749,12 @@ if(BUILD_TESTING)
   add_executable(stores_tests tests/stores_test.cpp)
   target_link_libraries(stores_tests PRIVATE tfx_core)
   configure_first_party(stores_tests)
-  add_test(NAME flight.native_store_contributions COMMAND stores_tests)
+  add_test(NAME flight.redux_store_contributions COMMAND stores_tests)
+
+  add_executable(fuel_tests tests/fuel_test.cpp)
+  target_link_libraries(fuel_tests PRIVATE tfx_core)
+  configure_first_party(fuel_tests)
+  add_test(NAME flight.redux_fuel_consumption COMMAND fuel_tests)
 
   add_executable(stores_probe tests/stores_probe.cpp)
   target_link_libraries(stores_probe PRIVATE tfx_core)

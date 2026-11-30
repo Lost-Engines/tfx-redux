@@ -1,13 +1,13 @@
 #include "aerodynamic_powerplant.h"
 #include <cmath>
 #include <limits>
+#include "flight/fuel.h"
 
 namespace tfx::flight {
 namespace {
 
 using calculation = double;
 double constexpr idle_throttle{.6}, throttle_span{2.5}, half{.5};
-double constexpr gravity{9.81}, minimum_flow{.5}, fuel_use_scale{.7};
 double constexpr fuel_display_scale{9999}, engine_decay{-.0001}, engine_drop{-.1};
 unsigned int constexpr warp_multiplier{5}, engine_drop_threshold{64000};
 uint8_t constexpr afterburner_off{3};
@@ -66,16 +66,9 @@ void update_aerodynamic_thrust(aerodynamic_powerplant &state, aerodynamic_powerp
 }
 
 bool consume_aerodynamic_fuel(aerodynamic_powerplant &state, aerodynamic_powerplant_parameters const &p, aerodynamic_powerplant_context const &context) {
-  double const inverse_gravity{1.0 / gravity};
-  state.fuel_flow = static_cast<double>(static_cast<calculation>(state.thrust) * p.dry_fuel_coefficient * inverse_gravity);
-  if(state.afterburner) {
-    calculation const reheat{static_cast<calculation>(state.afterburner) * p.afterburner_thrust / p.afterburner_stages};
-    state.fuel_flow = static_cast<double>(reheat / (static_cast<calculation>(p.dry_thrust) + reheat) * state.thrust * p.afterburner_fuel_coefficient * inverse_gravity);
-  }
-  calculation const altitude{static_cast<calculation>(context.altitude_km) / p.ceiling_km};
-  calculation const floor{(1.0 - altitude * altitude) * minimum_flow};
-  if(floor > state.fuel_flow && (state.engine_factor.x != 0 || state.engine_factor.y != 0)) state.fuel_flow = static_cast<double>(floor);
-  state.fuel = static_cast<double>(state.fuel - static_cast<calculation>(state.fuel_flow) * context.seconds * (context.time_warp ? warp_multiplier : 1) * fuel_use_scale);
+  state.fuel_flow = fuel_flow_kg_per_second(p.aircraft, state.throttle, state.afterburner,
+    (state.engine_factor.x + state.engine_factor.y) * half, context.altitude_km);
+  state.fuel -= state.fuel_flow * context.seconds * (context.time_warp ? warp_multiplier : 1);
   if(state.fuel < 0) state.fuel = 0;
   auto const whole_fuel{math::signed_word(static_cast<uint16_t>(truncate(state.fuel)))};
   state.fuel_readout = math::signed_word(static_cast<uint16_t>(truncate(static_cast<calculation>(whole_fuel) / (static_cast<calculation>(state.fuel_capacity) + state.extra_fuel_capacity) * fuel_display_scale)));

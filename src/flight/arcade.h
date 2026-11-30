@@ -66,11 +66,11 @@ struct arcade_state {
 };
 
 void initialise_arcade(arcade_state &state, vec3<int32_t> const &position, vec3<math::angle> const &angles, float speed, bool landed, ground_contact ground = {});
-// Shared native 0x8c6e8/0x8cc80 stages; Simple consumes twice Arcade's fuel.
+// Shared basic-model speed control and Redux engine fuel schedule.
 // Engine factors and indicator bytes are distinct native inputs. A newly
 // failed engine has zero power before its indicator becomes normal/off.
 void update_basic_speed(arcade_state &state, flight_controls const &controls, vec2<system_condition> const &engine_conditions, simulation::timer_ticks elapsed, bool arcade, bool gear_drag);
-void consume_basic_fuel(arcade_state &state, simulation::timer_ticks elapsed, bool arcade);
+void consume_basic_fuel(arcade_state &state, simulation::timer_ticks elapsed);
 void update_basic_disabled(arcade_state &state, flight_controls const &controls, vec2<system_condition> const &engine_conditions, simulation::timer_ticks elapsed, ground_contact ground, bool arcade, bool gear_drag);
 void advance_disabled(arcade_state &state, flight_controls const &controls, vec2<system_condition> const &engine_conditions, simulation::timer_ticks elapsed, ground_contact ground = {});
 struct arcade_update {

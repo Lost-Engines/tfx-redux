@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 #include "gear_controls.h"
+#include "fuel.h"
 #include "world/environment.h"
 
 namespace tfx::flight {
@@ -21,7 +22,6 @@ float constexpr speed_response{0.003f}, simple_speed_response{0.0015f}, brake_re
 float constexpr fixed_speed_scale{256}, altitude_scale{feet_per_world_unit};
 double constexpr feet_to_metres{0.3047999902464003}, metres_to_km{0.001};
 double constexpr world_units_per_kilometre{0.0024383999407291412f};
-float constexpr fuel_rate{0.008f};
 
 std::array<basic_aircraft_parameters, 3> constexpr performance_table{{
   {
@@ -207,22 +207,6 @@ void throttle(arcade_state &state, flight_controls const &controls, vec2<system_
   if(state.frozen && state.crashing) state.speed_mach = 0;
   state.speed_metres_per_second = static_cast<float>(static_cast<calculation>(state.speed_mach) * sound_speed);
 }
-void fuel(arcade_state &state, uint16_t const ticks, bool const arcade = true) {
-  state.fuel_flow = static_cast<double>(static_cast<calculation>(state.fixed_speed) * 0.515f * fuel_rate);
-  if(state.left_engine != state.right_engine) {
-    state.fuel_flow = static_cast<double>(static_cast<calculation>(state.fuel_flow) * 0.5);
-  } else if(!state.left_engine) state.fuel_flow = 0;
-  if(arcade) state.fuel_flow = static_cast<double>(static_cast<calculation>(state.fuel_flow) * 0.5);
-  state.fuel = static_cast<double>(static_cast<calculation>(state.fuel) - static_cast<calculation>(ticks) * state.fuel_flow * 0.02);
-  state.fuel = std::max(state.fuel, 0.0);
-  auto const whole_fuel{math::signed_word(static_cast<uint16_t>(integer(state.fuel)))};
-  state.fuel_readout = math::signed_word(static_cast<uint16_t>(integer(static_cast<calculation>(whole_fuel) / (static_cast<calculation>(state.fuel_capacity) + state.extra_fuel_capacity) * 9999.0)));
-  if(state.fuel == 0) {
-    state.afterburner = 0;
-    state.left_engine = false;
-    state.right_engine = false;
-  }
-}
 void filter_control(float &target, float &current, int16_t const delta, uint16_t const ticks, float &change) {
   target = static_cast<float>(static_cast<calculation>(delta) * mouse_angle_step + target);
   float const difference{static_cast<float>(static_cast<calculation>(target) - current)};
@@ -239,8 +223,17 @@ basic_aircraft_parameters const &basic_parameters(player_aircraft const aircraft
 void update_basic_speed(arcade_state &state, flight_controls const &controls, vec2<system_condition> const &engine_conditions, simulation::timer_ticks const elapsed, bool const arcade, bool const gear_drag) {
   throttle(state, controls, engine_conditions, elapsed, false, arcade, gear_drag);
 }
-void consume_basic_fuel(arcade_state &state, simulation::timer_ticks const elapsed, bool const arcade) {
-  fuel(state, elapsed, arcade);
+void consume_basic_fuel(arcade_state &state, simulation::timer_ticks const elapsed) {
+  state.fuel_flow = fuel_flow_kg_per_second(state.aircraft, state.throttle, state.afterburner,
+    (state.left_engine + state.right_engine) * 0.5, state.altitude_km);
+  state.fuel = std::max(0.0, state.fuel - elapsed * state.fuel_flow * 0.02);
+  auto const whole_fuel{math::signed_word(static_cast<uint16_t>(integer(state.fuel)))};
+  state.fuel_readout = math::signed_word(static_cast<uint16_t>(integer(static_cast<calculation>(whole_fuel) / (static_cast<calculation>(state.fuel_capacity) + state.extra_fuel_capacity) * 9999.0)));
+  if(state.fuel == 0) {
+    state.afterburner = 0;
+    state.left_engine = false;
+    state.right_engine = false;
+  }
 }
 
 
@@ -264,7 +257,7 @@ void initialise_arcade(arcade_state &state, vec3<int32_t> const &position, vec3<
   state.throttle = landed ? 0 : 0.85f;
   state.speed_mach = landed ? 0 : speed;
   state.fuel_capacity = model.fuel_capacity;
-  state.extra_fuel_capacity = state.aircraft == player_aircraft::eurofighter ? model.fuel_capacity : 0;
+  state.extra_fuel_capacity = external_fuel_capacity_kg(state.aircraft);
   state.fuel = model.fuel_capacity;
   if(landed) {
     float constexpr runway_start_setback{120};
@@ -334,7 +327,7 @@ arcade_update advance_arcade(arcade_state &state, flight_controls const &control
   calculation const movement{static_cast<calculation>(state.speed_mach) * sound_speed * (1.0f / speed_metres_per_native_tick)};
   state.movement_per_tick = static_cast<float>(movement);
   state.fixed_speed = integer(movement * fixed_speed_scale);
-  fuel(state, elapsed);
+  consume_basic_fuel(state, elapsed);
   if(state.speed_metres_per_second <= model.stall_metres_per_second) state.position.y = static_cast<float>(static_cast<calculation>(state.position.y) + static_cast<calculation>(elapsed) * 0.1f);
   float const gear_height{static_cast<float>(static_cast<calculation>(ground.height) - model.gear_height)};
   if(ground.present && state.position.y >= gear_height) {

@@ -338,8 +338,6 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   }};
   tfx::weapons::armament armament{mission_setup.aircraft, tables.weapons, tables.arming};
   armament.pylons = options.launch_inventory;
-  auto const &launch_airframe{tables.aerodynamic_airframes.at(std::to_underlying(mission_setup.aircraft) - 1)};
-  auto const launch_stores{armament.flight_stores(launch_airframe.stores_and_mounts.mounts)};
   inventory_handoff const remember_inventory{inspect ? nullptr : &options.launch_inventory, armament};
   armament.fit_default(mission_setup.weapons);
   if(frontend_flight && !inspect && !mission_setup.default_weapons) {
@@ -1305,10 +1303,8 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     radiation_cursor = 0;
     player.aircraft = mission_setup.aircraft;
     auto const &airframe{tables.aerodynamic_airframes.at(std::to_underlying(player.aircraft) - 1)};
-    // Original 8C184/95F3C run before 8B47C replaces the inventory. A new
-    // external tank increases capacity without refilling airborne fuel;
-    // cold-start placement fills it later. Keep the prior launch inputs.
-    player_flight.initialise(airframe, launch_stores, {
+    // Fuel and takeoff mass belong to the loadout selected for this sortie.
+    player_flight.initialise(airframe, armament.flight_stores(airframe.stores_and_mounts.mounts), {
       .position{vec3<int32_t>{mission_setup.start.position}},
       .angles{vec3<tfx::math::angle>{mission_setup.angles}},
       .model{preferences.model},
@@ -1330,12 +1326,6 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       .smoothed_angles{player_render_basis.angles()},
     }};
     physical_player.powerplant.afterburner_control = render::display_page_count; // Shared native cockpit refresh clock.
-    physical_player.mounted_stores = armament.flight_stores(airframe.stores_and_mounts.mounts);
-    // The modal screen updates store statistics through 95DC8. Automatic
-    // DEFAULT_WEAP fitting skips those previews until the first flight tick.
-    if(!mission_setup.default_weapons) {
-      physical_player.stores = tfx::flight::accumulate_stores(airframe.stores_and_mounts.stores, physical_player.mounted_stores);
-    }
     // Native player-SSD setup 0x7d736 changes only the landed integer Y;
     // the float position and runway/carrier placement wait for the first update.
     if(mission_setup.start.landed) {
@@ -1441,8 +1431,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }
     // Original 0x95dc8 reads each current weapon record, not just occupancy.
     // Rearming or restoring defaults can replace the weapon in a mount.
-    physical_player.mounted_stores = armament.flight_stores(physical_player.aircraft.stores_and_mounts.mounts);
-    physical_player.stores = tfx::flight::accumulate_stores(physical_player.aircraft.stores_and_mounts.stores, physical_player.mounted_stores);
+    player_flight.update_stores(armament.flight_stores(physical_player.aircraft.stores_and_mounts.mounts));
     tfx::flight::aerodynamic_navigation_context navigation{
       .route_cells{player_route},
     };
@@ -1603,7 +1592,6 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       .violations{mission_progress.violations},
     })) {
       if(sound) sound->music_cue(audio::music_cue_id::normal_flight);
-      player.fuel = physical_player.powerplant.fuel = physical_player.stores.fuel_capacity;
       campaign["score"] = std::bit_cast<int32_t>(static_cast<uint32_t>(campaign["score"]) + static_cast<uint32_t>(flight::ground_service_reward));
       if(mission_setup.default_weapons) {
         armament.fit_default(mission_setup.weapons);
@@ -1615,6 +1603,8 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         options.projection_origin = (thumbnail.minimum + thumbnail.maximum) / int16_t{2};
         service_modal_closed = true;
       }
+      player_flight.update_stores(armament.flight_stores(physical_player.aircraft.stores_and_mounts.mounts));
+      player.fuel = physical_player.powerplant.fuel = physical_player.stores.fuel_capacity;
       reset_weapon_targets();
       uint8_t constexpr restored_countermeasures{15};
       defences.chaff = defences.flares = restored_countermeasures;
@@ -3285,8 +3275,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
             .unlimited{unlimited_stores},
           }, tables.store_mounts[std::to_underlying(player.aircraft) - 1], change, emit_store);
           apply_selection(change);
-          auto &powerplant{physical_player.powerplant};
-          if(powerplant.fuel > powerplant.fuel_capacity) powerplant.fuel = powerplant.fuel_capacity;
+          player_flight.update_stores(armament.flight_stores(physical_player.aircraft.stores_and_mounts.mounts));
           tfx::flight::publish_shared_player(simple_player, physical_player);
         }
         bool const replay_key{pressed(GLFW_KEY_L)};

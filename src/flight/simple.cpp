@@ -106,7 +106,7 @@ simple_update advance_simple(simple_state &state, simple_inputs const &inputs, v
     .pitch_inhibited{flight.recovering},
     .alt{inputs.alt},
   })};
-  consume_basic_fuel(flight, elapsed, false);
+  consume_basic_fuel(flight, elapsed);
   rotate(flight, math::rotation_axis::pitch, static_cast<float>(static_cast<calculation>(elapsed) * state.controls.angular_rate.x));
   rotate(flight, math::rotation_axis::roll, static_cast<float>(static_cast<calculation>(elapsed) * state.controls.angular_rate.z));
   rotate(flight, math::rotation_axis::heading, static_cast<float>(static_cast<calculation>(elapsed) * state.controls.angular_rate.y));

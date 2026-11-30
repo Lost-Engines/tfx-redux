@@ -53,7 +53,7 @@ struct aerodynamic_powerplant_context {
 // Native 0x9cc54: throttle, afterburner, altitude, engine availability and
 // F-22 thrust-vectoring loads. Retained unmodified load axes remain explicit.
 void update_aerodynamic_thrust(aerodynamic_powerplant &state, aerodynamic_powerplant_parameters const &parameters, aerodynamic_powerplant_context const &context);
-// Native 0x99424. True means the original afterburner-stop notifications fire.
+// Debit calibrated fuel flow. True signals that fuel exhaustion stopped reheat.
 bool consume_aerodynamic_fuel(aerodynamic_powerplant &state, aerodynamic_powerplant_parameters const &parameters, aerodynamic_powerplant_context const &context);
 // Native 0x995e0: ordered per-engine intermittent decay and random consumption.
 void update_aerodynamic_engine_faults(aerodynamic_powerplant &state, math::random_state &random);
