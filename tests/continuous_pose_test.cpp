@@ -12,6 +12,52 @@ namespace {
 void require(bool value, char const *message) {
   if(!value) throw std::runtime_error{message};
 }
+void check_chase_pan(tfx::cockpit::view_key next, tfx::cockpit::view_mode expected) {
+  namespace cockpit = tfx::cockpit;
+  using cockpit::view_key;
+  using cockpit::view_mode;
+  cockpit::view_control centred{{.current{view_mode::chase}, .distance{40}}};
+  cockpit::view_control shifted{centred};
+  cockpit::view_camera centred_camera, shifted_camera;
+  cockpit::view_camera_context context;
+  context.position = {100, -1000, 200};
+  context.position_q8 = context.position * 256;
+  context.elapsed = 30;
+  context.speed = 200;
+  auto const frame{[&](cockpit::view_control &views, cockpit::view_camera &camera, uint16_t pan) {
+    context.pan = pan;
+    require(camera.advance(views, context), "camera did not handle selection");
+    if(views.value().ready) views.consume();
+  }};
+  // Left, Page Up and Up with Ctrl move three different axes. An empty
+  // ready queue is consumed every chase frame and must preserve the pan.
+  uint16_t constexpr pan{0x1900};
+  for(int i{0}; i < 56; ++i) {
+    frame(centred, centred_camera, 0);
+    frame(shifted, shifted_camera, i < 48 ? pan : 0);
+  }
+  auto const delta{shifted_camera.display_camera({160, 100}).position - centred_camera.display_camera({160, 100}).position};
+  require(delta.x > 4 && delta.y < -4 && delta.z > 4, "chase translation did not move and hold on all three axes");
+
+  auto const select{[&](view_key key, view_mode destination) {
+    cockpit::view_key_context const keys{.speed{context.speed}};
+    centred.press(key, keys);
+    shifted.press(key, keys);
+    frame(centred, centred_camera, 0);
+    frame(shifted, shifted_camera, 0);
+    for(int i{0}; i < 150; ++i) {
+      frame(centred, centred_camera, 0);
+      // Even a key held through the switch must leave the cockpit eye alone.
+      frame(shifted, shifted_camera, shifted.value().current == view_mode::chase ? 0 : pan);
+      require(centred_camera.last_pose().position_q16 == shifted_camera.last_pose().position_q16, "external pan leaked into the next camera projection");
+      require(centred_camera.display_camera({160, 100}).position == shifted_camera.display_camera({160, 100}).position, "external pan leaked into the next rendered view");
+      require(centred_camera.last_pose().player_model_entry == shifted_camera.last_pose().player_model_entry, "external pan changed the cockpit model");
+    }
+    require(shifted.value().current == destination, "camera transition did not reach the requested view");
+  }};
+  select(next, expected);
+  if(next != view_key::chase) select(view_key::chase, view_mode::chase);
+}
 tfx::math::attitude stored(mat3d const &matrix) {
   auto const column{[&](vec3d const &unit){
     auto const value{matrix * unit * 32767};
@@ -51,6 +97,12 @@ int main() {
   namespace math = tfx::math;
   namespace models = tfx::models;
   namespace render = tfx::render;
+  check_chase_pan(cockpit::view_key::virtual_cockpit, cockpit::view_mode::virtual_cockpit);
+  check_chase_pan(cockpit::view_key::left, cockpit::view_mode::look_left);
+  check_chase_pan(cockpit::view_key::right, cockpit::view_mode::look_right);
+  check_chase_pan(cockpit::view_key::rear, cockpit::view_mode::rear);
+  check_chase_pan(cockpit::view_key::tactical, cockpit::view_mode::tactical);
+  check_chase_pan(cockpit::view_key::chase, cockpit::view_mode::chase);
   for(int p : {-8192, 0, 4096, 16384}) {
     for(int h : {0, 8192, 32000, 49152}) {
       for(int r : {0, 4096, 16384, 49152}) {

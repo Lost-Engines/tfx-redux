@@ -97,6 +97,8 @@ class view_control {
   friend class view_camera;
 private:
   view_control_state state;
+  vec3<int16_t> chase_pan{0, 0, 0};                                           // Ctrl translation in eighths of a world unit.
+  vec3d chase_pan_offset{0, 0, 0};                                            // Smoothed world-space displacement for this view.
   void centre(view_key_context const &context);
   void save_offset();
 

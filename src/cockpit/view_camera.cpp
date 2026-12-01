@@ -1,6 +1,7 @@
 #include "view_camera.h"
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <utility>
 #include "render/continuous_pose.h"
 
@@ -165,6 +166,13 @@ bool view_camera::compose(view_control &views, view_camera_context const &contex
   for(unsigned int axis{0}; axis != 3; ++axis) pose.position_q16[axis] = add(pose.position_q16[axis], state.offset_q16[axis]);
   bool clamped{false};
   if(chase) {
+    // Keep the hand-panned displacement out of the shared follow filter:
+    // cockpit transitions also use that filter to travel back to the pilot.
+    auto const requested{precise_world * vec3d{views.chase_pan} / 8};
+    views.chase_pan_offset = views.chase_pan_offset.lerp(.125, requested);
+    for(unsigned int axis{0}; axis != 3; ++axis) {
+      pose.position_q16[axis] = add(pose.position_q16[axis], static_cast<int32_t>(std::lround(views.chase_pan_offset[axis] * 65536)));
+    }
     int32_t const floor{wrap(static_cast<uint32_t>(context.ground_height - 5) << 16)};
     if(pose.position_q16.y > floor) {
       clamped = true;
@@ -178,7 +186,10 @@ bool view_camera::compose(view_control &views, view_camera_context const &contex
   display_angles = vec3d{following};
   display_basis = render::continuous_rotation(display_angles);
   display_position = vec3d{context.position_q8} / 256 + display_offset;
-  if(chase) display_position->y = std::min(display_position->y, context.ground_height - 5.0);
+  if(chase) {
+    *display_position += views.chase_pan_offset;
+    display_position->y = std::min(display_position->y, context.ground_height - 5.0);
+  }
   // Native 0x9095c chooses the internal canopy/side model only while the
   // eye remains within 0xa000 Q16 units of the player anchor.
   bool near{!chase};
@@ -634,8 +645,8 @@ bool view_camera::advance(view_control &views, view_camera_context const &contex
     if(context.pan & 0x20) control.distance = word(control.distance + 5);
     for(unsigned int axis{0}; axis != 3; ++axis) {
       unsigned int const shift{8 + axis * 2};
-      if(context.pan & (2 << shift)) state.head[axis] = word(state.head[axis] - 1);
-      if(context.pan & (1 << shift)) state.head[axis] = word(state.head[axis] + 1);
+      if(context.pan & (2 << shift)) views.chase_pan[axis] = word(views.chase_pan[axis] - 1);
+      if(context.pan & (1 << shift)) views.chase_pan[axis] = word(views.chase_pan[axis] + 1);
     }
     auto const floor_offset{state.previous_floor_offset};
     bool const clamped{compose(views, context, true)};

@@ -49,6 +49,8 @@ void view_control::consume() {
   if(state.read != state.written) {
     state.previous = state.current;
     state.current = state.queue[state.read++];
+    chase_pan = {0, 0, 0};
+    chase_pan_offset = {0, 0, 0};
     state.redraw = 3;
     if(state.pending_offset.x != -1) state.offset.x = state.pending_offset.x;
     if(state.pending_offset.y != -1) state.offset.y = state.pending_offset.y;
