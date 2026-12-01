@@ -440,10 +440,10 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       context.attachments = carried_models;
       context.status = terrain.lighting.status;
       context.jitter = &jitter_frame->state();
-      context.distance = visual_distance;
-      // The five night tracer programs return immediately inside a physical
-      // exclusion radius. Their outer detail selection still follows mesh LOD.
-      if(std::ranges::contains(night_flak_definitions, item.name)) context.distance = physical_distance();
+      // The player's F-117 draws its inner fuselage below two native distance
+      // units. The night tracers also test proximity to the camera.
+      bool const uses_camera_range{item.name == "f_117a" || std::ranges::contains(night_flak_definitions, item.name)};
+      context.distance = uses_camera_range ? physical_distance() : visual_distance;
       // A DOS point LOD can still subtend many pixels through the current lens.
       // Measure the last polygon model before accepting the point.
       context.entry_address = point_lod ? item.shape->levels.back() : detail->offset + 2;

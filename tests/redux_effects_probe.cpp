@@ -107,6 +107,40 @@ void check_valley_intercept(tfx::world::assets &assets, tfx::resources::executab
   }
 }
 
+void check_nighthawk_canopy(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &environment) {
+  vec3d const origin{500000, -3600, 500000};
+  tfx::world::scene scene{environment, assets};
+  auto const aircraft{scene.create_actor("f_117a", origin, {0, 0, 0}, true)};
+  scene.actor_event(aircraft, 21);
+  scene.set_player_rendering(aircraft, origin, {0, 0, 0}, tfx::world::animation_policy::frozen);
+  tfx::render::software_renderer renderer{tables};
+  auto const skin{assets.model_colours(0)[184]}, glass{assets.model_colours(0)[192]};
+  for(auto const &size : {vec2<int>{640, 400}, vec2<int>{1920, 1080}}) {
+    renderer.output.resize(size);
+    renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, size - vec2<int>{1, 1});
+    for(double side : {-1., 1.}) {
+      auto eye{tfx::render::inspection_camera(origin, -side * 3 * std::numbers::pi / 4, -std::numbers::pi / 10)};
+      // Centre of the glazed triangle on the near side of the canopy.
+      auto const pane{origin + vec3d{side / 6, -13. / 24, 5. / 8}};
+      for(double range : {3.5, 4.5, 21., 42.}) {
+        eye.position = origin - eye.forward * range;
+        auto const view{tfx::render::scene_camera(eye, {.resolution{vec2<int>{size}}})};
+        auto const pixel{vec2<int>{view.project(view.transform(pane))}};
+        for(double lod : {0., .1, 1.}) {
+          scene.set_visual_lod_scale(lod);
+          renderer.output.pixels.fill(255);
+          scene.draw(renderer, view, 1);
+          // The glass is stippled. Sample both phases of the pattern.
+          auto const offset{pixel.y * size.x + pixel.x};
+          auto const a{renderer.output.pixels[offset]}, b{renderer.output.pixels[offset + 1]};
+          if(range < 4) require(a == skin && b == skin, "F-117 close-up lost its inner fuselage");
+          else require(a == glass || b == glass, "F-117 inner fuselage obscured the canopy in an external view");
+        }
+      }
+    }
+  }
+}
+
 void check_night_effects(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &night) {
   tfx::render::software_renderer renderer{tables};
   renderer.output.resize({640, 400});
@@ -169,6 +203,7 @@ int main(int argc, char const *const argv[]) try {
   tfx::world::environment const environment{game, mission.grid_name(), setup.environment};
   tfx::world::assets assets{game};
   check_valley_intercept(assets, tables, environment);
+  check_nighthawk_canopy(assets, tables, environment);
   check_night_effects(assets, tables, tfx::world::environment{game, "columbia", "colum_nc"});
   tfx::world::trail_pool distant_trails;
   distant_trails.spawn({128000000, -25600, 128000000});
