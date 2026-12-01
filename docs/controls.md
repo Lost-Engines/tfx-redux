@@ -106,24 +106,34 @@ track is `track02`, with an appropriate extension. `track-02`, `track_02` and
 case variations also work. If several formats exist for a track, FLAC takes
 precedence, followed by WAV, Ogg and MP3.
 
+## Starting a mission or cinematic
+
+Fly mission 501 over Somalia at night with the campaign's firing permissions and finite stores.
+
+```sh
+./tfx --mission 501 --career-rules --environment somal_n
+```
+
+Direct missions are standalone sorties. By default they use Arcade firing permissions and replenish spent weapons. `--career-rules` changes those rules independently of the flight model. `--environment` selects a lighting and weather preset for the theatre. Here, `somal_n` replaces the mission's usual twilight with a clear night.
+
+Play the CD opening on its own with this command.
+
+```sh
+./tfx --presentation cdintro
+```
+
+You can also play a named entry with `--presentation NAME[:FUNCTION]`. Other sequences include `cdcolint`, `cdsomint`, `cdfwsint`, `cdyugint` and `cdyugmid`. They use the original captions, fades and music. `--language` selects the briefing language. Space finishes a caption or advances a scene, Escape skips the sequence, and Shift+Q exits.
+
 ## Developer commands
 
 RelWithDebInfo retains the developer scene inspector and headless captures:
 
 ```sh
-./build/tfx --data-dir /path/to/TFX --presentation cdintro
 ./build/tfx --data-dir /path/to/TFX --menu mastopts
 ./build/tfx --data-dir /path/to/TFX --inspect
 ./build/tfx --data-dir /path/to/TFX --cell=136,114
 ./build/tfx --data-dir /path/to/TFX --flight-frames=100 --screenshot=/tmp/tfx.ppm
 ```
-
-Direct missions normally inherit Arcade permissions and replenished stores,
-independently of the numerical flight model. `--mission=501 --career-rules`
-instead supplies the original career rules for analytical flight comparisons;
-it does not enrol a pilot or start a persistent campaign.
-
-The presentation player runs original images, delta animations, captions and palette fades; Space finishes a caption or advances a scene, Escape skips the sequence, and Shift+Q exits. Original menu scripts can also run independently with `--menu`, including the animated main menu (`mastopts`). Other presentation graphs include `cdcolint`, `cdsomint`, `cdfwsint`, `cdyugint` and `cdyugmid`; `--language` selects briefing text. Presentations retain their original synthesised and CD music requests.
 
 In the inspector, WASD moves, R/F rises/descends, arrows or right-drag look around and Shift moves faster. Release builds omit the developer options. No CI or automatic release process is configured.
 

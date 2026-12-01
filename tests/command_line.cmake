@@ -36,7 +36,7 @@ execute_process(COMMAND "${TFX_EXECUTABLE}" --help
 if(NOT help_result STREQUAL "0")
   message(FATAL_ERROR "--help failed: ${help_result}\n${error}")
 endif()
-foreach(option data-dir mission skip-intro language flight-model control joystick
+foreach(option data-dir mission career-rules environment presentation skip-intro language flight-model control joystick
     music cd-music no-cd-music cd-cue cd-audio-dir qsound rom-dir scale fullscreen)
   if(NOT help MATCHES "--${option}")
     message(FATAL_ERROR "--${option} is missing from generated help")
@@ -50,6 +50,9 @@ check_cli(failure "unrecognised option" --fulls --help)
 check_cli(failure "option|positional" unexpected-positional-argument)
 check_cli(failure "argument" --data-dir)
 check_cli(failure "argument" --mission)
+check_cli(failure "argument" --environment)
+check_cli(failure "argument" --presentation)
+check_cli(failure "requires --mission" --career-rules)
 check_cli(failure "argument" --fullscreen=false --help)
 check_cli(failure "argument" --skip-intro=true --help)
 check_cli(failure "non-negative integer" --mission=-1)
@@ -68,29 +71,29 @@ check_cli(failure "qsound must be" --qsound=banana)
 check_cli(failure "unknown TFX language" --language=banana)
 check_cli(failure "choose either" --cd-cue disc.cue --cd-audio-dir music)
 check_cli(failure "TFX needs the original game files" --data-dir "${missing_install}"
-  --rom-dir "${missing_install}/ROM path" --mission=501 --music none
+  --rom-dir "${missing_install}/ROM path" --mission=501 --career-rules --environment somal_n --music none
   --joystick 1 --control=keyboard --flight-model military-spec --language english
   --qsound off --scale 2 --scale=1 --fullscreen --fullscreen --skip-intro)
+check_cli(failure "TFX needs the original game files" --data-dir "${missing_install}" --presentation cdintro:strip1)
 
+set(developer_options menu inspect flight-steps flight-frames grid cell scene-radius screenshot frames)
 if(help MATCHES "--inspect")
-  foreach(option career-rules menu presentation inspect flight-steps flight-frames
-      environment grid cell scene-radius screenshot frames)
+  foreach(option IN LISTS developer_options)
     if(NOT help MATCHES "--${option}")
       message(FATAL_ERROR "Developer --${option} is missing from help")
     endif()
   endforeach()
-  check_cli(failure "requires --mission" --career-rules)
   check_cli(failure "--cell expects X,Z" --cell=1)
   check_cli(failure "cell must lie within" --cell=1,200)
   check_cli(failure "scene radius must be" --scene-radius=21)
   check_cli(failure "non-negative integer" --frames=-1)
   check_cli(failure "non-negative integer" --flight-steps=4294967296)
   check_cli(failure "TFX needs the original game files" --data-dir "${missing_install}"
-    --mission 501 --career-rules --presentation cdintro:main --menu mastopts
-    --inspect --cell=137,113 --scene-radius=8 --environment yugos_n --grid yugoslav
+    --mission 501 --menu mastopts
+    --inspect --cell=137,113 --scene-radius=8 --grid yugoslav
     --flight-steps 0 --flight-frames=0 --frames=1 --screenshot "${missing_install}/still.ppm")
 else()
-  foreach(option inspect career-rules presentation screenshot frames)
+  foreach(option IN LISTS developer_options)
     check_cli(failure "unrecognised option" "--${option}")
   endforeach()
 endif()
