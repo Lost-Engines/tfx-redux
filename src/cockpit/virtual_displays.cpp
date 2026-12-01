@@ -1,6 +1,7 @@
 #include "virtual_displays.h"
 #include <cmath>
 #include <stdexcept>
+#include "cockpit/interior_model.h"
 
 namespace tfx::cockpit {
 
@@ -63,8 +64,7 @@ render::texture_overlay virtual_displays::texture(std::string_view const model, 
   if(binding.source != models::texture_source::global || binding.slot > 1) return {};
   if(model != "cpt_efa" && model != "cpt_f17" && model != "cpt_f22"
      && model != "cptefa_f" && model != "cptf17_f" && model != "cptf22_f"
-     && model != "back_efa" && model != "back_f17" && model != "back_f22"
-     && model != "bf_efa" && model != "bf_f22") return {};
+     && !is_rear_cockpit(model)) return {};
   return {
     .patches{patches[binding.slot]},
     .cells{cells[binding.slot]},

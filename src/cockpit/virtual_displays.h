@@ -8,7 +8,7 @@
 
 namespace tfx::cockpit {
 
-// The six front-canopy models share two atlases. Map their instrument regions
+// The virtual cockpit models share two atlases. Map their instrument regions
 // directly to the complete F1 panel, preserving its native pixels and updates.
 class virtual_displays {
   std::array<std::vector<uint8_t>, 2> cells;

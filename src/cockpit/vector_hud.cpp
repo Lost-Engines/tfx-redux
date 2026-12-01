@@ -14,7 +14,13 @@ void vector_hud::begin(vec2<int> const &dimensions) {
   painted = false;
   glass.reset();
 }
-void vector_hud::attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation, std::array<vec3d, 6> const &vertices) {
+void vector_hud::attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation, cockpit_artwork const artwork) {
+  static auto const rear_vertices{[] {
+    auto vertices{rear_glass_vertices};
+    for(auto &corner : vertices) corner = rear_cockpit_offset + rear_cockpit_rotation() * corner;
+    return vertices;
+  }()};
+  auto const &vertices{artwork == cockpit_artwork::rear ? rear_vertices : glass_vertices};
   glass.emplace(glass_projection{view, mat3d{rotation}, {}});
   std::array<vec3d, 6> points;
   vec3d centre{0, 0, 0};

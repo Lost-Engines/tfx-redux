@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cockpit/instrument_assets.h"
+#include "cockpit/interior_model.h"
 #include "render/camera.h"
 #include "render/clipping.h"
 
@@ -46,7 +47,7 @@ public:
     {.1825, 0, .65}, {-.1825, 0, .65}, {-.15, -.1725, .5},
   }};
   void begin(vec2<int> const &dimensions);
-  void attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation, std::array<vec3d, 6> const &vertices = glass_vertices);
+  void attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation, cockpit_artwork artwork = cockpit_artwork::forward);
   void line(vec2d const &from, vec2d const &to, vec2<int> const &low, vec2<int> const &high, uint8_t pattern = 255);
   void circle(vec2d const &centre, double radius, render::raster_clip const &clip, bool dotted = false);
   void pixel(vec2d const &point, render::raster_clip const &clip = {});

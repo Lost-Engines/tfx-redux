@@ -44,13 +44,13 @@ render::camera view_pose::camera(vec2d const &projection_origin) const {
   for(unsigned int axis{0}; axis != 3; ++axis) result.position[axis] = anchor[axis] + subtract(position_q16[axis], wrap(static_cast<uint32_t>(anchor[axis]) << 16)) / 65536.0;
   return result;
 }
-std::optional<cockpit_artwork> view_pose::visible_cockpit(vec3d const &look_direction, mat3d const &aircraft_rotation, uint8_t const refuel_phase) const {
+std::optional<cockpit_artwork> view_pose::visible_cockpit(flight::player_aircraft const aircraft, uint8_t const refuel_phase) const {
   if(player_model_entry != std::to_underlying(cockpit_artwork::forward) + refuel_phase
       && player_model_entry != std::to_underlying(cockpit_artwork::rear) + refuel_phase) return {};
-  // Retail switches artwork at 45 degrees of head yaw. Use the final view
-  // direction so both the keyboard camera and the mouse turn count.
-  auto const local{aircraft_rotation.transpose() * look_direction};
-  return local.z > std::abs(local.x) ? cockpit_artwork::forward : cockpit_artwork::rear;
+  // The rear models include the panel and keep one pilot pose all the way
+  // around. Only the F-117's enclosed forward refuelling model has its boom.
+  if(aircraft == flight::player_aircraft::nighthawk && refuel_phase == 3) return cockpit_artwork::forward;
+  return cockpit_artwork::rear;
 }
 view_camera::view_camera(view_motion_state initial)
   : state{std::move(initial)},

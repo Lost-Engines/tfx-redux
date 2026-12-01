@@ -345,7 +345,8 @@ int main(int argc, char const *const argv[]) try {
     auto const geometry{tfx::models::interpret(assets.shape(name), {.facing = false})};
     require(geometry.warnings.empty(), "cockpit geometry failed to decode");
     auto const &glass{rear ? tfx::cockpit::vector_hud::rear_glass_vertices : tfx::cockpit::vector_hud::glass_vertices};
-    for(auto const &corner : glass) {
+    for(size_t i{0}; i < glass.size(); ++i) {
+      auto const &corner{glass[i]};
       bool found{false};
       for(auto const &face : geometry.primitives) {
         for(auto const &vertex : face.vertices) {
@@ -353,6 +354,11 @@ int main(int argc, char const *const argv[]) try {
         }
       }
       require(found, "HUD glass no longer matches the authored cockpit frame");
+      if(rear) {
+        auto const positioned{tfx::cockpit::rear_cockpit_offset + tfx::cockpit::rear_cockpit_rotation() * corner};
+        require((positioned - tfx::cockpit::vector_hud::glass_vertices[i]).length() < 1. / 400,
+          "rear cockpit missed the forward HUD frame by more than one source unit");
+      }
     }
     for(auto const &size : {vec2<int>{960, 600}, vec2<int>{1920, 1080}, vec2<int>{3840, 2160}}) {
       tfx::render::software_renderer renderer{tables};

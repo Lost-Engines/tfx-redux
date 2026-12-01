@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#include "cockpit/interior_model.h"
 #include "render/continuous_pose.h"
 #include "render/integer_model_polygon.h"
 #include "render/model_metrics.h"
@@ -740,13 +741,18 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
         auto const &shape{resources.shape(part.name)};
         auto const placement{shadow ? *shadow_placement : place_model_part(projection, assembly, word_position(draw.anchor), 0, draw.placement, actor.state.bounding_radius())};
         if(native && !placement.visible) continue;
-        auto const origin{(shadow || (native && draw.placement != part_position::assembly_origin)) ? vec3d{effect_position(placement.position, vec3<int32_t>{position})} : position + rotation * draw.anchor};
+        auto origin{(shadow || (native && draw.placement != part_position::assembly_origin)) ? vec3d{effect_position(placement.position, vec3<int32_t>{position})} : position + rotation * draw.anchor};
+        auto part_rotation{rotation * (native ? math::rotation(part.rotation) : render::continuous_rotation(part.rotation))};
+        if(!native && draw.slot == 0 && !shadow && cockpit::is_rear_cockpit(part.name)) {
+          origin += part_rotation * cockpit::rear_cockpit_offset;
+          part_rotation = part_rotation * cockpit::rear_cockpit_rotation();
+        }
         double const depth{view.transform(origin).z};
         if(!native && (depth < -cell_units || depth > view.far_distance + cell_units)) continue;
         // Retail aircraft put the fuselage in slot zero. Some use a separate
         // shadow model. Cockpit, stores and damage overlays keep their geometry.
         auto const aircraft_radius{actor.aircraft && (draw.slot == 0 || shadow) ? std::optional{actor.state.bounding_radius()} : std::nullopt};
-        queue_part(shape, part, origin, rotation * (native ? math::rotation(part.rotation) : render::continuous_rotation(part.rotation)), 0, model_orientation(angles, part), placement.camera_origin, shadow ? render::model_render_path::ground_shadow : render::model_render_path::scaled, draw.delivery, aircraft_radius);
+        queue_part(shape, part, origin, part_rotation, 0, model_orientation(angles, part), placement.camera_origin, shadow ? render::model_render_path::ground_shadow : render::model_render_path::scaled, draw.delivery, aircraft_radius);
       } catch(std::exception const &error) {
         warnings.insert(part.name + ": " + error.what());
       }

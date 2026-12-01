@@ -2526,7 +2526,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(!arcade_mode && simple_controls.source != tfx::flight::control_source::mouse
           && tfx::cockpit::mouse_look::supports(views.value().current)) view = cockpit_look.apply(view);
       auto const &pose{view_motion.last_pose()};
-      if(player_visual == aircraft_visual) artwork = pose.visible_cockpit(view.forward, aircraft_rotation, context.refuel_phase);
+      if(player_visual == aircraft_visual) artwork = pose.visible_cockpit(player.aircraft, context.refuel_phase);
       auto const entry{artwork ? std::to_underlying(*artwork) + context.refuel_phase : pose.player_model_entry};
       scene.show_actor(player_visual, entry.has_value());
       if(entry) scene.actor_event(player_visual, *entry);
@@ -2607,8 +2607,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(glass_hud) {
         auto const context{camera_context()};
         auto const actual_view{tfx::render::scene_camera(view, video)};
-        auto const &glass{artwork == tfx::cockpit::cockpit_artwork::rear ? hud_vectors.rear_glass_vertices : hud_vectors.glass_vertices};
-        hud_vectors.attach_to_glass(actual_view, vec3d{context.position_q8} / tfx::actors::position_unit, aircraft_rotation, glass);
+        hud_vectors.attach_to_glass(actual_view, vec3d{context.position_q8} / tfx::actors::position_unit, aircraft_rotation, artwork.value_or(tfx::cockpit::cockpit_artwork::forward));
         if(flir_hud) {
           // Rain is drawn at instrument resolution. Place it in the scene
           // before filtering so even a raindrop crossing the glass edge is clipped.

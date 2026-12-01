@@ -1,9 +1,7 @@
 #include <cmath>
 #include <iostream>
-#include <numbers>
 #include <stdexcept>
 #include "cockpit/mouse_orbit.h"
-#include "render/continuous_pose.h"
 
 namespace {
 void require(bool value, char const *message) {
@@ -111,25 +109,22 @@ int main() {
   }
   require(!mouse_look::supports(view_mode::cockpit) && !mouse_look::supports(view_mode::designator), "head look entered another control mode");
   using tfx::cockpit::cockpit_artwork;
+  using tfx::flight::player_aircraft;
   tfx::cockpit::view_pose pose;
-  auto const rotation{tfx::render::continuous_rotation(vec3d{.4, 1.7, -.8})};
-  auto const eye{tfx::render::continuous_camera(original, rotation)};
-  for(uint8_t phase : std::array<uint8_t, 2>{0, 3}) {
-    for(unsigned int native : {19u, 20u}) {
-      pose.player_model_entry = native + phase;
-      for(int yaw : {-180, -46, -44, 0, 44, 46, 180}) {
-        mouse_look look;
-        look.move({yaw * std::numbers::pi / (180 * .004), 200});
-        auto const expected{std::abs(yaw) < 45 ? cockpit_artwork::forward : cockpit_artwork::rear};
-        require(pose.visible_cockpit(look.apply(eye).forward, rotation, phase) == expected, "cockpit artwork ignored head yaw on a banked aircraft");
+  for(auto plane : {player_aircraft::eurofighter, player_aircraft::nighthawk, player_aircraft::raptor}) {
+    for(uint8_t phase : std::array<uint8_t, 2>{0, 3}) {
+      auto const expected{plane == player_aircraft::nighthawk && phase == 3 ? cockpit_artwork::forward : cockpit_artwork::rear};
+      // The native camera changes entry at +/-45 degrees even during a
+      // keyboard turn. Crossing that boundary must keep the same interior.
+      for(unsigned int native : {19u, 20u}) {
+        pose.player_model_entry = native + phase;
+        require(pose.visible_cockpit(plane, phase) == expected, "head turn switched cockpit geometry or lost refuelling equipment");
       }
-      auto const level{tfx::render::continuous_rotation(vec3d{0, 0, 0})};
-      for(double side : {-1., 1.}) require(pose.visible_cockpit({side, 0, 1}, level, phase) == cockpit_artwork::rear, "wrong artwork at 45 degrees");
+      pose.player_model_entry = 21u + phase;
+      require(!pose.visible_cockpit(plane, phase), "external aircraft selected cockpit artwork");
+      pose.player_model_entry.reset();
+      require(!pose.visible_cockpit(plane, phase), "hidden aircraft selected cockpit artwork");
     }
-    pose.player_model_entry = 21u + phase;
-    require(!pose.visible_cockpit(eye.forward, rotation, phase), "external aircraft selected cockpit artwork");
-    pose.player_model_entry.reset();
-    require(!pose.visible_cockpit(eye.forward, rotation, phase), "hidden aircraft selected cockpit artwork");
   }
   mouse_orbit whole;
   mouse_orbit fractional;

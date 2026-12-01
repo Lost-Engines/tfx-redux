@@ -212,6 +212,7 @@ add_library(tfx_core
   src/cockpit/external_display.h
   src/render/point_projection.cpp
   src/render/point_projection.h
+  src/cockpit/interior_model.h
   src/cockpit/view_camera.cpp
   src/cockpit/view_camera.h
   src/render/continuous_pose.h
