@@ -35,10 +35,7 @@ void draw_hud_glass(render::framebuffer &target, vec2<int16_t> const &offset,
     int const last{mapping.columns[span.right + 1]};
     for(int y{mapping.rows[span.row]}; y < mapping.rows[span.row + 1]; ++y) {
       auto const at{static_cast<size_t>(y * target.size.x + first)};
-      for(int x{0}; x < last - first; ++x) {
-        auto &pixel{target.pixels[at + static_cast<size_t>(x)]};
-        pixel = static_cast<uint8_t>((pixel & 15u) | 128u);
-      }
+      tint_hud_pixels(std::span{target.pixels}.subspan(at, static_cast<size_t>(last - first)));
       if(coverage) std::fill_n(coverage->pixels.data() + at, last - first, uint8_t{255});
     }
   }

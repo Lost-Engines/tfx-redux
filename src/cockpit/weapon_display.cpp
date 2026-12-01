@@ -11,6 +11,12 @@ namespace {
 int32_t constexpr short_sight_range_limit{7004}, compact_sight_range{24720};
 uint8_t constexpr lock_blink_frames{9}, launch_message_frames{5};
 
+std::pair<vec2<int>, vec2<int>> ground_marker_bounds(weapon_display_state const &state) {
+  if(!state.limited) return {{10, 10}, {310, 190}};
+  auto const &offset{state.attitude.offset};
+  return {{89 + offset.x, 2 + offset.y}, {233 + offset.x, 97 + offset.y}};
+}
+
 } // anonymous namespace
 
 weapon_display::weapon_display(instrument_assets const &source, resources::archive const &game)
@@ -128,10 +134,8 @@ weapon_effects weapon_display::draw_forward(render::software_renderer &renderer,
         }
       }
     } else if(state.mode == aiming_mode::ground && state.ground_lock && state.ground_marker && state.category != weapons::cruise_missile_category) {
-      // Native ground-designation rectangle keeps fixed X limits in both views.
       auto const &centre{*state.ground_marker};
-      vec2<int> const low{state.limited ? 89 : 10, state.limited ? 2 + offset.y : 10};
-      vec2<int> const high{state.limited ? 233 : 310, state.limited ? 97 + offset.y : 190};
+      auto const [low, high]{ground_marker_bounds(state)};
       std::array<vec2<int>, 4> const corners{{{-10, -10}, {10, -10}, {10, 10}, {-10, 10}}};
       for(unsigned int index{0}; index != corners.size(); ++index) {
         auto const from{vec2<int>{centre} + corners[index]};
@@ -245,7 +249,10 @@ void weapon_display::draw(render::software_renderer &renderer, weapon_display_st
   }
   if(state.mode != aiming_mode::ground) return;                                // Tank/other roles retain the common framing only.
   // Native 0x7e958: the ground sight differs for strafing and carried stores.
-  if(state.ground_target) targets.ground(renderer, state.ground_target->position, state.ground_target->display, {0, 0}, line_limit, coverage);
+  if(state.ground_target) {
+    auto const [low, high]{ground_marker_bounds(state)};
+    targets.ground(renderer, state.ground_target->position, state.ground_target->display, low, high, coverage);
+  }
   if(state.cannon) {
     cannon_label(1);
     vec2<int> const position{point({150, 0}).x, math::signed_word(static_cast<uint16_t>(state.attitude.projection_origin.y - 8))};

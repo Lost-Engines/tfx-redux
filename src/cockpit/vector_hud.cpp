@@ -2,6 +2,7 @@
 #include <cmath>
 #include <numbers>
 #include <utility>
+#include "cockpit/hud_glass.h"
 #include "render/view_settings.h"
 
 namespace tfx::cockpit {
@@ -202,6 +203,27 @@ void vector_hud::mask(resources::monochrome_image const &image, vec2<int> const 
     for(unsigned x{0}; x < image.size.x; ++x) pixels[y * image.size.x + x] = image.rows[y * ((image.size.x + 7) / 8) + x / 8] & (128 >> (x % 8));
   }
   bitmap(pixels, vec2<int>{image.size}, centre, clip);
+}
+void vector_hud::tint_glass(render::framebuffer &target) const {
+  if(!glass) return;
+  auto const &view{glass->view};
+  // Intersect each scanline with the same six ray planes that clip the HUD
+  // strokes. This also handles glass partly off screen or behind the eye.
+  for(int y{0}; y < target.size.y; ++y) {
+    double first{0}, last{target.size.x - 1.0};
+    for(auto const &edge : glass->edges) {
+      double const at_zero{edge.x * (.5 - view.projection_origin.x) + edge.y * (y + .5 - view.projection_origin.y) + edge.z * view.focal_distance};
+      if(edge.x > 0) first = std::max(first, -at_zero / edge.x);
+      else if(edge.x < 0) last = std::min(last, -at_zero / edge.x);
+      else if(at_zero < 0) last = -1;
+      if(first > last) break;
+    }
+    if(first > last) continue;
+    int const left{static_cast<int>(std::ceil(first))};
+    int const right{static_cast<int>(std::floor(last))};
+    auto const at{static_cast<size_t>(y) * static_cast<size_t>(target.size.x) + static_cast<size_t>(left)};
+    tint_hud_pixels(std::span{target.pixels}.subspan(at, static_cast<size_t>(right - left + 1)));
+  }
 }
 void vector_hud::compose(render::framebuffer &target, std::span<uint8_t const> const occlusion) const {
   if(!painted) return;

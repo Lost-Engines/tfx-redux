@@ -48,6 +48,7 @@ instrument_assets::instrument_assets(std::span<uint8_t const> const executable) 
   time_warp_message = string(0x1980);
   cheat_messages = {string(0x18bc), string(0x18ac)};
   airspace_messages = {string(0x2a8), string(0x220)};
+  initial_hud_glass_tint = source.byte(data + 0x6c36) != 0;
   aiming_bank = resource(0x1634);
   designator_bank = resource(0x15fc);
   designator_labels = {string(0x2460), string(0x2464)};

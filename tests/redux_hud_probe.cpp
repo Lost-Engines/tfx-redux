@@ -71,12 +71,92 @@ void check_stroke_reference(tfx::cockpit::instrument_assets const &assets) {
     }
   }
 }
+void check_virtual_flir(tfx::cockpit::instrument_assets const &assets) {
+  tfx::cockpit::vector_hud hud{assets};
+  vec2<int> const size{641, 399};
+  vec3d const eye{0, 0, -.25};
+  auto const &vertices{tfx::cockpit::vector_hud::glass_vertices};
+  for(double yaw : {0., .45, 1.46, 3.141592653589793}) {
+    auto const view{render::scene_camera(render::inspection_camera(eye, yaw, -.05), {.resolution{vec2<int>{size}}, .field_of_view{155}})};
+    hud.begin(size);
+    hud.attach_to_glass(view, {0, 0, 0}, tfx::math::rotation({0, 0, 0}));
+    render::framebuffer image;
+    image.resize(size);
+    image.pixels.fill(63);
+    hud.tint_glass(image);
+    for(int y{1}; y < size.y; y += 3) {
+      for(int x{1}; x < size.x; x += 3) {
+        auto const local{(vec2d{x + .5, y + .5} - view.projection_origin) / view.focal_distance};
+        auto const ray{view.right * local.x + view.down * local.y + view.forward};
+        bool hit{false};
+        for(size_t i{1}; i + 1 < vertices.size(); ++i) {
+          // Intersect the eye ray with the model triangles independently of
+          // the screen-space scanline planes used by the renderer.
+          auto const a{vertices[i] - vertices[0]}, b{vertices[i + 1] - vertices[0]};
+          auto const h{ray.cross(b)}, s{eye - vertices[0]};
+          double const det{a.dot(h)};
+          if(std::abs(det) < 1e-12) continue;
+          auto const q{s.cross(a)};
+          double const u{s.dot(h) / det}, v{ray.dot(q) / det};
+          if(u >= 0 && v >= 0 && u + v <= 1 && b.dot(q) / det > 0) hit = true;
+        }
+        require(image.pixels[static_cast<size_t>(y * size.x + x)] == (hit ? 143 : 63), "FLIR tint escaped or missed the virtual glass");
+      }
+    }
+  }
+}
+
+void check_ground_markers(tfx::resources::executable_tables const &tables, tfx::resources::archive const &game) {
+  struct test_case {
+    bool limited;
+    vec2<int16_t> offset, centre;
+    vec2<int> minimum, maximum;
+  };
+  for(auto const &test : std::array<test_case, 4>{{
+    {true, {0, 0}, {202, 87}, {89, 2}, {233, 97}},
+    {true, {4, 8}, {236, 104}, {93, 10}, {237, 105}},
+    {false, {0, 0}, {260, 140}, {10, 10}, {310, 190}},
+    {false, {4, 8}, {14, 184}, {10, 10}, {310, 190}},
+  }}) {
+    auto const paint{[&](bool show) {
+      render::software_renderer renderer{tables};
+      tfx::cockpit::weapon_display display{tables.instruments(), game};
+      tfx::cockpit::weapon_display_state state;
+      state.mode = tfx::cockpit::aiming_mode::ground;
+      state.cannon = false;
+      state.ground_lock = true;
+      state.limited = test.limited;
+      state.attitude.offset = test.offset;
+      state.ground_target.emplace();
+      state.ground_target->position = {0, 0, 500};
+      state.ground_target->display.projected = show ? test.centre : vec2<int16_t>{-1, -1};
+      if(show) state.ground_marker = test.centre;
+      display.draw_forward(renderer, state);
+      return std::move(renderer.output.pixels);
+    }};
+    auto const background{paint(false)};
+    auto const marked{paint(true)};
+    for(int dy{-10}; dy <= 10; ++dy) {
+      for(int dx{-10}; dx <= 10; ++dx) {
+        int const x{test.centre.x + dx}, y{test.centre.y + dy};
+        bool const inside{x >= test.minimum.x && x <= test.maximum.x && y >= test.minimum.y && y <= test.maximum.y};
+        bool const cross{std::abs(dx) == std::abs(dy) && std::abs(dx) <= 5};
+        bool const box{std::abs(dx) == 10 || std::abs(dy) == 10};
+        auto const index{static_cast<size_t>(y * render::screen_width + x)};
+        require(marked[index] == (inside && (cross || box) ? 6 : background[index]), "ground cross and box disagree on HUD bounds");
+      }
+    }
+  }
+}
 } // anonymous namespace
 int main(int argc, char const *const argv[]) try {
   if(argc < 2 || argc > 3) throw std::runtime_error{"usage: redux_hud_probe DATA_DIR [CAPTURE_DIR]"};
   tfx::resources::archive game{tfx::resources::find_game_archive(argv[1])};
   tfx::resources::executable_tables tables{std::filesystem::path{argv[1]} / "TFX.DAT"};
   tfx::cockpit::vector_hud hud{tables.instruments()};
+  require(!tables.instruments().initial_hud_glass_tint, "retail FLIR HUD default is off");
+  check_ground_markers(tables, game);
+  check_virtual_flir(tables.instruments());
   check_stroke_reference(tables.instruments());
   tfx::render::palette palette;
   palette.fill({55, 60, 70});

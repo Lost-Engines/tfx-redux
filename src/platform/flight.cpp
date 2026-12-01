@@ -214,6 +214,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   auto frame_dac{palette_lighting.colours()};
   tfx::render::palette_selection palette_selection;
   bool night_vision{false};
+  bool flir_hud{tables.instruments().initial_hud_glass_tint};
   int16_t hud_green{tfx::math::signed_word(preferences.hud_green)};
   tfx::world::assets assets{game};
   std::unique_ptr<tfx::world::environment> upper_environment;
@@ -2595,7 +2596,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     } else if(!inspect) {
       auto const callback{tables.instruments().viewports[view_index()].callback_file};
       bool const glass_hud{!designator_view && tfx::cockpit::mouse_look::supports(views.value().current)};
-      if(!designator_view && !glass_hud && callback == 0x806dc) {
+      if(flir_hud && !designator_view && !glass_hud && callback == 0x806dc) {
         tfx::cockpit::draw_hud_glass(world_renderer.output, cockpit_position.value());
         // Preserve the interface coverage while filtering precipitation too.
         tfx::cockpit::draw_hud_glass(renderer.output, cockpit_position.value());
@@ -2605,6 +2606,13 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         auto const rotation{tfx::render::continuous_basis(context.basis)};
         auto const actual_view{tfx::render::scene_camera(view, video)};
         hud_vectors.attach_to_glass(actual_view, vec3d{context.position_q8} / tfx::actors::position_unit, rotation);
+        if(flir_hud) {
+          // Rain is drawn at instrument resolution. Place it in the scene
+          // before filtering so even a raindrop crossing the glass edge is clipped.
+          tfx::render::composite_interface(world_renderer.output, renderer.output);
+          std::ranges::fill(renderer.output.coverage, 0);
+          hud_vectors.tint_glass(world_renderer.output);
+        }
         auto optical{view};
         optical.right = rotation * vec3d{1, 0, 0};
         optical.down = rotation * vec3d{0, 1, 0};
@@ -2883,6 +2891,9 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(!consumed && !inspect && !result_evaluated) sample(audio::sample_priority::background, audio::sample_id::key_click);
       return !consumed;
     }};
+    bool const f_key{!inspect && !result_evaluated && pressed(GLFW_KEY_F)};
+    bool const alt_key{down(GLFW_KEY_LEFT_ALT) || down(GLFW_KEY_RIGHT_ALT)};
+    if(f_key && alt_key) flir_hud = !flir_hud;
     bool const escape_key{pressed(GLFW_KEY_ESCAPE)};
     bool const control_key{down(GLFW_KEY_LEFT_CONTROL) || down(GLFW_KEY_RIGHT_CONTROL)};
     if((inspect || result_evaluated) && escape_key) break;
@@ -3245,7 +3256,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         }
         if(pressed(GLFW_KEY_ENTER) || pressed(GLFW_KEY_KP_ENTER)) select_weapon(tfx::weapons::weapon_role::air);
         if(pressed(GLFW_KEY_BACKSPACE) || pressed(GLFW_KEY_O)) select_weapon(tfx::weapons::weapon_role::ground);
-        bool const navigation_key{pressed(GLFW_KEY_F)};
+        bool const navigation_key{f_key && !alt_key};
         bool const left_control{pressed(GLFW_KEY_LEFT_CONTROL)};
         bool const right_control{pressed(GLFW_KEY_RIGHT_CONTROL)};
         if((navigation_key || left_control || right_control) && !player.collision && !player_disabled) {

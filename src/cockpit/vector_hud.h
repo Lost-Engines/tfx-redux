@@ -48,6 +48,7 @@ public:
   void glyph(std::span<uint8_t const> rows, vec2d const &origin, render::raster_clip const &clip);
   void sprite(resources::indexed_image const &image, vec2d const &centre, render::raster_clip const &clip);
   void mask(resources::monochrome_image const &image, vec2<int> const &origin, render::raster_clip const &clip);
+  void tint_glass(render::framebuffer &target) const;
   void compose(render::framebuffer &target, std::span<uint8_t const> occlusion) const;
 };
 

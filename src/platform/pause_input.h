@@ -18,6 +18,7 @@ private:
   static bool resumes(int key, snapshot const &keys) {
     if((key >= GLFW_KEY_F1 && key <= GLFW_KEY_F25) || key >= GLFW_KEY_LEFT_SHIFT || key == GLFW_KEY_ESCAPE || key == GLFW_KEY_GRAVE_ACCENT || key == GLFW_KEY_M || key == GLFW_KEY_4
        || key == GLFW_KEY_CAPS_LOCK || key == GLFW_KEY_NUM_LOCK || key == GLFW_KEY_SCROLL_LOCK || key == GLFW_KEY_PRINT_SCREEN) return false;
+    if(key == GLFW_KEY_F && (keys[GLFW_KEY_LEFT_ALT] || keys[GLFW_KEY_RIGHT_ALT])) return false;
     if(key == GLFW_KEY_Q && (keys[GLFW_KEY_LEFT_SHIFT] || keys[GLFW_KEY_RIGHT_SHIFT])) return false;
     return true;
   }

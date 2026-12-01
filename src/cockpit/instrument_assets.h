@@ -65,6 +65,7 @@ struct instrument_assets {
   std::array<vec2<int16_t>, 3> target_heading_shape;
   std::string in_range_label;
   std::string radio_padding;
+  bool initial_hud_glass_tint;
   std::string aiming_bank;
   std::string designator_bank;
   std::array<std::string, 2> designator_labels;

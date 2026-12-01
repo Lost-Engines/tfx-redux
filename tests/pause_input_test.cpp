@@ -11,7 +11,7 @@ int main() try {
   pause_input input;
   pause_input::snapshot keys{};
   input.synchronise(keys, true);
-  for(int key : {GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER, GLFW_KEY_SPACE, GLFW_KEY_A, GLFW_KEY_UP, GLFW_KEY_P, GLFW_KEY_PAUSE}) {
+  for(int key : {GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER, GLFW_KEY_SPACE, GLFW_KEY_A, GLFW_KEY_F, GLFW_KEY_UP, GLFW_KEY_P, GLFW_KEY_PAUSE}) {
     keys.fill(false);
     input.update(keys, false, true);
     keys[static_cast<size_t>(key)] = true;
@@ -34,6 +34,13 @@ int main() try {
   keys[GLFW_KEY_SPACE] = true;
   input.update(keys, false, true);
   require(!input.update(keys, true, true), "key held before pause resumed flight");
+  for(int alt : {GLFW_KEY_LEFT_ALT, GLFW_KEY_RIGHT_ALT}) {
+    keys.fill(false);
+    input.update(keys, true, true);
+    keys[static_cast<size_t>(alt)] = true;
+    keys[GLFW_KEY_F] = true;
+    require(!input.update(keys, true, true) && !input.consumed(GLFW_KEY_F), "FLIR HUD shortcut resumed flight");
+  }
   keys.fill(false);
   input.update(keys, true, false);
   keys[GLFW_KEY_ENTER] = true;

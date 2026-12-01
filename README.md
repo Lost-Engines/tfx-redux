@@ -21,6 +21,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - **Finer aircraft, camera and HUD movement.** Rotations and bearings use more precise angles, making slow turns and the pitch ladder smoother at high resolutions.
 - **Mouse look inside the cockpit.** With keyboard or joystick flight controls, look freely around the canopy, down at the instruments or over your shoulder.
 - **A sharp, glowing HUD.** Smooth lines and lettering stay clear at high resolutions. In the virtual cockpit, the display sits on the HUD glass as you look around.
+- **Optional FLIR HUD.** Press **Alt+F** to toggle the infrared tint on the HUD glass in the fixed or virtual cockpit, day or night. Each flight starts with clear glass.
 - **Free external cameras.** Orbit aircraft, missiles and targets with the mouse and move closer or farther away with the wheel. The laser designator also supports mouse aiming and wheel zoom.
 - **Easier weapon loading.** Inspect and rotate a full-resolution aircraft, then click its pylons to place weapons. Leaving the arming screen no longer launches you straight into a mission by accident.
 - **Two ways to aim the Maverick.** Mark a spot through the HUD and press fire again to launch, or aim through the zoomable laser designator.
@@ -35,6 +36,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - Fast mouse movement at low frame rates no longer causes wildly exaggerated pitch or roll inputs.
 - Enabling wind now keeps it enabled when starting a mission or returning from rearming.
 - Distant aircraft no longer appear in the wrong position in the missile-nose camera.
+- Ground-target crosses stay visible to the same edge of the HUD as their designation boxes.
 
 ## Playing
 
