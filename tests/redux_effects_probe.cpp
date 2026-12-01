@@ -4,6 +4,7 @@
 #include <limits>
 #include <numbers>
 #include <stdexcept>
+#include <string_view>
 #include "missions/initialisation.h"
 #include "render/point_size.h"
 #include "render/view_settings.h"
@@ -13,6 +14,21 @@
 
 void require(bool const condition, char const *message) {
   if(!condition) throw std::runtime_error{message};
+}
+
+vec2<int> ink_extent(tfx::render::framebuffer const &image, vec2d const &centre, int const radius) {
+  vec2<int> low{image.size}, high{-1, -1};
+  int const cx{static_cast<int>(std::lround(centre.x))};
+  int const cy{static_cast<int>(std::lround(centre.y))};
+  for(int y{std::max(0, cy - radius)}; y <= std::min(image.size.y - 1, cy + radius); ++y) {
+    for(int x{std::max(0, cx - radius)}; x <= std::min(image.size.x - 1, cx + radius); ++x) {
+      if(image.pixels[y * image.size.x + x] == 255) continue;
+      low = std::min(low, vec2<int>{x, y});
+      high = std::max(high, vec2<int>{x, y});
+    }
+  }
+  if(high.x < 0) return {0, 0};
+  return high - low + vec2<int>{1, 1};
 }
 
 void check_disc(tfx::render::framebuffer const &image, vec2d const &centre, int const diameter, uint8_t const ink) {
@@ -34,21 +50,47 @@ void check_valley_intercept(tfx::world::assets &assets, tfx::resources::executab
     tfx::render::software_renderer renderer{tables};
     renderer.output.resize(size);
     renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, size - vec2<int>{1, 1});
-    int const aircraft_diameter{size.x == 1920 ? 9 : 16};
     int const smoke_diameter{size.x == 1920 ? 6 : 11};
-    for(double fov : {64., 100.}) {
+    for(double fov : {32., 64., 100.}) {
       auto const view{tfx::render::scene_camera(tfx::render::inspection_camera(eye, 0, 0), {
         .resolution{vec2<int>{size}}, .field_of_view{fov}, .draw_distance{0},
       })};
       for(double lod : {0., .1, 1.}) {
         tfx::world::scene scene{environment, assets};
         scene.set_visual_lod_scale(lod);
-        scene.create_actor("mig_29", contact, {0, 0, 0}, true);
+        vec3d const distant{contact.x, contact.y, eye.z + 32000};
+        auto const actor{scene.create_actor("mig_29", distant, {0, 32768, 0}, true)};
         renderer.output.pixels.fill(255);
         scene.draw(renderer, view, 1);
-        check_disc(renderer.output, view.project(view.transform(contact)), aircraft_diameter, assets.model_colours(0)[32]);
-        check_disc(renderer.output, view.project(view.transform({contact.x, 0, contact.z})), aircraft_diameter, 0);
+        check_disc(renderer.output, view.project(view.transform(distant)), 5, assets.model_colours(0)[32]);
+        check_disc(renderer.output, view.project(view.transform({distant.x, 0, distant.z})), 5, 0);
+
+        scene.place_actor(actor, contact, {0, 32768, 0});
+        renderer.output.pixels.fill(255);
+        scene.draw(renderer, view, 1);
+        auto const body{view.project(view.transform(contact))};
+        auto const shadow{view.project(view.transform({contact.x, 0, contact.z}))};
+        if((size.x == 3840 && fov == 64) || (size.x == 1920 && fov == 32)) {
+          for(auto const *centre : {&body, &shadow}) {
+            auto const span{ink_extent(renderer.output, *centre, 16)};
+            require(span.x >= 8 && span.y <= 5, "resolved MiG or shadow became a disc");
+          }
+        } else if(size.x == 1920 && fov == 100) {
+          check_disc(renderer.output, body, 5, assets.model_colours(0)[32]);
+          check_disc(renderer.output, shadow, 5, 0);
+        }
       }
+      if(size.x == 3840 && fov == 64) {
+        // The Chinook switches to a single pixel inside its polygon program.
+        vec3d const helicopter{contact.x, contact.y, eye.z + 6100};
+        tfx::world::scene scene{environment, assets};
+        scene.set_visual_lod_scale(1);
+        scene.create_actor("chinook", helicopter, {0, 32768, 0}, true);
+        renderer.output.pixels.fill(255);
+        scene.draw(renderer, view, 1);
+        require(ink_extent(renderer.output, view.project(view.transform(helicopter)), 16).x > 5, "Chinook program hid a resolvable helicopter");
+      }
+      if(fov == 32) continue; // The smoke checks below use the standard and wide lenses.
       for(int range : {700, 1500, 2600}) {
         tfx::world::scene scene{environment, assets};
         vec3d const puff{eye + vec3d{0, 0, static_cast<double>(range)}};
@@ -116,6 +158,10 @@ void check_night_effects(tfx::world::assets &assets, tfx::resources::executable_
 
 int main(int argc, char const *const argv[]) try {
   if(argc != 2) throw std::runtime_error{"usage: redux_effects_probe DATA_DIR"};
+  for(unsigned int pixels : {1u, 2u}) {
+    require(tfx::render::aircraft_point_diameter({320, 200}, pixels) == static_cast<int>(pixels), "VGA aircraft marker changed size");
+    require(tfx::render::aircraft_point_diameter({7680, 4320}, pixels) == 5, "aircraft marker exceeds five pixels at 8K");
+  }
   tfx::resources::archive const game{tfx::resources::find_game_archive(argv[1])};
   tfx::resources::executable_tables const tables{std::filesystem::path{argv[1]} / "TFX.DAT"};
   tfx::world::mission const mission{game, "miss501"};
@@ -316,8 +362,7 @@ int main(int argc, char const *const argv[]) try {
     }
 
   }
-  // The minimum also applies to real aircraft whose full meshes have
-  // shrunk below it: LOD 0 must not make them harder to see than native dots.
+  // Test the painted silhouette across the transition, including edge-on wings.
   for(auto const &name : {"efa", "f_117a", "f_22", "mig_21", "mig_29", "f_16"}) {
     for(double lod : {0., .1, 1.}) {
       tfx::render::software_renderer renderer{tables};
@@ -338,14 +383,15 @@ int main(int argc, char const *const argv[]) try {
           scene.place_actor(actor, eye + vec3d{0, 0, distance}, angles);
           renderer.output.pixels.fill(255);
           scene.draw(renderer, view, 1);
-          int count{0};
-          for(int y{960}; y < 1200; ++y) {
-            auto const *row{renderer.output.pixels.data() + y * 3840 + 1800};
-            count += static_cast<int>(std::count_if(row, row + 240, [](auto c){return c != 255;}));
+          auto const span{ink_extent(renderer.output, view.projection_origin, 120)};
+          int const longest{std::max(span.x, span.y)};
+          if(longest < 4) std::cerr << name << " LOD " << lod << " at " << distance << " heading " << angles.y << ": " << span.x << "x" << span.y << '\n';
+          require(longest >= 4, "small 4K aircraft disappeared between scanlines");
+          if(distance <= 1500) require(longest > 5, "nearby 4K aircraft lost its model");
+          if(distance == 32000) require(span == vec2<int>{5, 5}, "distant aircraft grew beyond its marker");
+          if(std::string_view{name} == "f_117a" && distance == 5000 && angles == vec3<tfx::math::angle>{0, 0, 0}) {
+            require(span.x > 5 && span.y < span.x, "F-117 distance table hid a resolvable airframe");
           }
-          // The 16-pixel disc covers 188 pixels. Nearby aircraft retain a larger silhouette.
-          if(count < 188) std::cerr << name << " LOD " << lod << " at " << distance << " heading " << angles.y << ": " << count << " pixels\n";
-          require(count >= (distance == 150 ? 376 : 188), "aircraft failed its 4K silhouette size check");
           require(scene.warnings.empty(), "aircraft sizing produced scene warnings");
         }
       }

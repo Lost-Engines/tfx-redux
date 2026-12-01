@@ -321,7 +321,10 @@ void software_renderer::primitive(models::primitive const &source, std::span<mod
         }
       }
     } else {
-      double const minimum_scale{source.point_role == models::point_role::particle ? std::max(pixel_scale, vga_pixel_scale(output.size)) : pixel_scale};
+      // Embedded aircraft spheres (e.g. engine nozzles) have a model-space
+      // radius. A resolution-scaled floor can hide the entire fuselage.
+      double const minimum_scale{source.point_role == models::point_role::aircraft ? 0.0 :
+        source.point_role == models::point_role::particle ? std::max(pixel_scale, vga_pixel_scale(output.size)) : pixel_scale};
       circle(x, y, static_cast<unsigned int>(std::max(source.radius * view.focal_distance / v.z, std::floor(minimum_scale / 2))), ink_index, source.mode);
     }
     return;

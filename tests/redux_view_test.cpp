@@ -41,7 +41,7 @@ int main() try {
     };
     for(double focal : {size.x * .15, size.x * .5}) {
       point.point_role = tfx::models::point_role::aircraft;
-      require(std::lround(tfx::render::point_diameter(point, size, focal, 12000)) == (size.y == 1200 ? 9 : 16), "aircraft visibility depends on FOV or ultrawide width");
+      require(std::lround(tfx::render::point_diameter(point, size, focal, 12000)) == 5, "aircraft marker exceeds its five-pixel cap or changes with FOV");
       point.point_role = tfx::models::point_role::particle;
       require(std::lround(tfx::render::point_diameter(point, size, focal, 12000)) == (size.y == 1200 ? 6 : 11), "distant missile smoke shrank below one scaled VGA pixel");
     }

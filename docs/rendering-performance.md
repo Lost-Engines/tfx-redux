@@ -94,11 +94,11 @@ still excludes simulation, audio, colour conversion and desktop upload.
 ## Point sizes
 
 In the valley intercept, a tail-on MiG covers one or two pixels on the original
-320×200 screen. Redux measures the projected airframe before drawing. When its
-silhouette gets that small, the aircraft uses a round dot in its own distant
-colour. The dot is at least nine pixels across at 1920×1200 and sixteen at 4K.
-A visible ground shadow gets the same minimum at its own position on the ground.
-Zooming in brings back the model once its projected area is large enough.
+320×200 screen. Redux keeps the wings and fuselage visible as long as their
+projected span reaches the size of the distant marker. The marker is one or two
+pixels across at 320×200 and tops out at five pixels, even at 4K and above.
+Zooming in can bring the model back beyond its original distance cutoff.
+The ground shadow uses its own projected span and a black marker.
 Other objects retain their smaller two-pixel dots at 1080p and three at 4K.
 
 Missile smoke uses the original range bands for the close sphere, the cluster

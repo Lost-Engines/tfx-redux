@@ -16,11 +16,10 @@ inline double vga_pixel_scale(vec2<int> const &size) {
 inline double object_point_diameter(vec2<int> const &size) {
   return std::max(1.0, std::min(size.x, size.y) / 720.0);
 }
-inline double aircraft_point_diameter(vec2<int> const &size, unsigned int const pixels = 1) {
-  // The tail-on MiG in the valley intercept covers one or two VGA pixels.
-  // Give its round contact a comparable footprint, even through a wide lens.
+inline int aircraft_point_diameter(vec2<int> const &size, unsigned int const pixels = 1) {
   double const scale{std::max(1.0, vga_pixel_scale(size))};
-  return std::max(pixels * scale, 1.5 * scale - .5);
+  double const diameter{std::min(5.0, std::max(pixels * scale, 1.5 * scale - .5))};
+  return static_cast<int>(std::lround(diameter));
 }
 inline double light_diameter(unsigned int const pixels, vec2<int> const &size, double const focal_distance, double const distance) {
   // Give the two authored light sizes distinct apparent diameters even on the horizon.
