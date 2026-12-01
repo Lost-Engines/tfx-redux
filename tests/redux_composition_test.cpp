@@ -86,7 +86,7 @@ void check() {
       require(output[at].a == 255, "presentation alpha changed");
     }
   }
-  colours.hud_coverage.resize(1);
+  colours.hud_coverage = {0};
   bool rejected{false};
   try {
     colours.colourise(palette, output);
