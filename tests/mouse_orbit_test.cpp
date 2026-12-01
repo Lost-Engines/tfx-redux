@@ -1,7 +1,9 @@
 #include <cmath>
 #include <iostream>
+#include <numbers>
 #include <stdexcept>
 #include "cockpit/mouse_orbit.h"
+#include "render/continuous_pose.h"
 
 namespace {
 void require(bool value, char const *message) {
@@ -108,6 +110,27 @@ int main() {
     close(look.apply(eye).forward, eye.forward, "head look did not recenter");
   }
   require(!mouse_look::supports(view_mode::cockpit) && !mouse_look::supports(view_mode::designator), "head look entered another control mode");
+  using tfx::cockpit::cockpit_artwork;
+  tfx::cockpit::view_pose pose;
+  auto const rotation{tfx::render::continuous_rotation(vec3d{.4, 1.7, -.8})};
+  auto const eye{tfx::render::continuous_camera(original, rotation)};
+  for(uint8_t phase : std::array<uint8_t, 2>{0, 3}) {
+    for(unsigned int native : {19u, 20u}) {
+      pose.player_model_entry = native + phase;
+      for(int yaw : {-180, -46, -44, 0, 44, 46, 180}) {
+        mouse_look look;
+        look.move({yaw * std::numbers::pi / (180 * .004), 200});
+        auto const expected{std::abs(yaw) < 45 ? cockpit_artwork::forward : cockpit_artwork::rear};
+        require(pose.visible_cockpit(look.apply(eye).forward, rotation, phase) == expected, "cockpit artwork ignored head yaw on a banked aircraft");
+      }
+      auto const level{tfx::render::continuous_rotation(vec3d{0, 0, 0})};
+      for(double side : {-1., 1.}) require(pose.visible_cockpit({side, 0, 1}, level, phase) == cockpit_artwork::rear, "wrong artwork at 45 degrees");
+    }
+    pose.player_model_entry = 21u + phase;
+    require(!pose.visible_cockpit(eye.forward, rotation, phase), "external aircraft selected cockpit artwork");
+    pose.player_model_entry.reset();
+    require(!pose.visible_cockpit(eye.forward, rotation, phase), "hidden aircraft selected cockpit artwork");
+  }
   mouse_orbit whole;
   mouse_orbit fractional;
   whole.select(view_mode::chase);

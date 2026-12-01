@@ -34,6 +34,10 @@ enum class player_model_source {
   fixed,
   integer
 };
+enum class cockpit_artwork : unsigned int {
+  forward = 19,
+  rear = 20
+};
 struct view_pose {
   render::aperture opening{render::aperture::normal};
   std::optional<int16_t> ground_motion{};
@@ -46,6 +50,7 @@ struct view_pose {
   std::optional<unsigned int> player_model_entry{};
   player_model_source model_source{player_model_source::fixed};
   render::camera camera(vec2d const &projection_origin) const;
+  std::optional<cockpit_artwork> visible_cockpit(vec3d const &look_direction, mat3d const &aircraft_rotation, uint8_t refuel_phase) const;
 };
 struct view_motion_state {
   vec3<int32_t> ground_reference{0, 0, 0};

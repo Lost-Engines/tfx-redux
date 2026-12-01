@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <numbers>
 #include "cockpit/frame.h"
 #include "cockpit/hud.h"
 #include "cockpit/vector_hud.h"
@@ -194,13 +195,20 @@ int main(int argc, char const *const argv[]) try {
   tfx::render::software_renderer native{tables};
   tfx::cockpit::hud hud{tables.instruments(), game, tables.weapons, environment.lighting.schematic_name};
   tfx::cockpit::frame panel_frame{tables.instruments(), game};
-  for(auto const *name : {"cpt_efa", "cpt_f17", "cpt_f22", "cptefa_f", "cptf17_f", "cptf22_f"}) {
+  for(auto const *name : {"cpt_efa", "cpt_f17", "cpt_f22", "cptefa_f", "cptf17_f", "cptf22_f",
+                          "back_efa", "back_f17", "back_f22", "bf_efa", "bf_f22"}) {
     // Exercise the actual scene interpreter/culling path, rather than only
     // painting already-decoded faces. With the eye stationary, head turns
     // must not hide cockpit surfaces as their vertices pass behind the eye.
-    std::optional<unsigned int> surface_count;
-    for(unsigned setting{0}; setting < 3; ++setting) {
-      for(int turn : {-1, 0, 1}) {
+    bool const rear{std::string_view{name}.starts_with('b')};
+    std::optional<unsigned int> forward_surfaces;
+    for(int turn : {-1, 0, 1}) {
+      // Check the rear art facing aft. Edge-on exterior faces can enter or
+      // leave the primitive list as the eye turns, even at the same position.
+      std::optional<unsigned int> rear_surfaces;
+      auto &surface_count{rear ? rear_surfaces : forward_surfaces};
+      double const heading{(rear ? std::numbers::pi : 0) + turn * .4};
+      for(unsigned setting{0}; setting < 3; ++setting) {
         std::array<vec2<int>, 3> const sizes{{{320, 200}, {960, 600}, {3840, 2160}}};
         std::array<double, 3> const fovs{64.01076641616699, 90, 120};
         auto const size{sizes[setting]};
@@ -208,7 +216,7 @@ int main(int argc, char const *const argv[]) try {
         tfx::render::software_renderer renderer{tables};
         renderer.output.resize(size);
         renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, size - vec2<int>{1, 1});
-        auto const view{tfx::render::scene_camera(tfx::render::inspection_camera({500000, 0, 500000}, turn * .4, -.2), {
+        auto const view{tfx::render::scene_camera(tfx::render::inspection_camera({500000, 0, 500000}, heading, -.2), {
           .resolution{vec2<int>{size}},
           .field_of_view{fovs[setting]}
         })};
@@ -336,7 +344,8 @@ int main(int argc, char const *const argv[]) try {
     displays.update(native.output);
     auto const geometry{tfx::models::interpret(assets.shape(name), {.facing = false})};
     require(geometry.warnings.empty(), "cockpit geometry failed to decode");
-    for(auto const &corner : tfx::cockpit::vector_hud::glass_vertices) {
+    auto const &glass{rear ? tfx::cockpit::vector_hud::rear_glass_vertices : tfx::cockpit::vector_hud::glass_vertices};
+    for(auto const &corner : glass) {
       bool found{false};
       for(auto const &face : geometry.primitives) {
         for(auto const &vertex : face.vertices) {
@@ -384,7 +393,7 @@ int main(int argc, char const *const argv[]) try {
       }
     }
   }
-  std::cout << "Texture span equivalence, opaque black, instrument mapping and all six cockpit models at left/centre/right views passed\n";
+  std::cout << "Texture span equivalence, opaque black, instrument mapping and forward and rear cockpit artwork passed\n";
 } catch(std::exception const &error) {
   std::cerr << error.what() << '\n';
   return EXIT_FAILURE;

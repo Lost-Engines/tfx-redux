@@ -2473,6 +2473,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     scene.set_carried_models(carried);
     int16_t const horizon_phase{ground_phase.sample()};
     if(!inspect && !paused && !result_evaluated) update_refuelling();
+    auto const aircraft_rotation{tfx::render::continuous_basis(player_render_basis)};
     int16_t const requested_offset_y{cockpit_position.value().y};
     if(!inspect && !designator_view) {
       if(!tables.instruments().viewports[view_index()].panel.empty()) cockpit_position.move_to(cockpit_frame.clamp(view_index(), cockpit_position.value()));
@@ -2483,12 +2484,9 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(!paused) {
         if(auto const movement{view_motion.last_pose().ground_motion}) ground_phase.advance(*movement);
       }
-      auto const entry{view_motion.last_pose().player_model_entry};
-      scene.show_actor(player_visual, entry.has_value());
-      if(entry) scene.actor_event(player_visual, *entry);
       bool const integer_model{view_motion.last_pose().model_source == tfx::cockpit::player_model_source::integer};
       auto const model_position{integer_model ? vec3d{context.position} : vec3d{context.position_q8} / tfx::actors::position_unit};
-      scene.set_player_rendering(player_visual, model_position, context.angles, integer_model ? tfx::world::animation_policy::when_visible : tfx::world::animation_policy::frozen, tfx::render::continuous_basis(context.basis));
+      scene.set_player_rendering(player_visual, model_position, context.angles, integer_model ? tfx::world::animation_policy::when_visible : tfx::world::animation_policy::frozen, mat3d{aircraft_rotation});
     } else {
       scene.show_actor(player_visual, false);
       scene.set_player_rendering(player_visual, vec3d{player.position}, player.angles, tfx::world::animation_policy::frozen);
@@ -2520,11 +2518,18 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     if(!inspect) options.ground_reference = vec3<int32_t>{view_motion.value().ground_reference};
     auto const projection_origin{cockpit_frame.projection_origin(view_index(), cockpit_position.value())};
     auto view{inspect ? tfx::render::inspection_camera(position, heading, pitch) : designator_view ? tfx::cockpit::designator_display_camera(designator, projection_origin) : view_motion.display_camera(projection_origin)};
+    std::optional<tfx::cockpit::cockpit_artwork> artwork;
     if(!inspect && !designator_view) {
+      auto const context{camera_context()};
       external_orbit.select(views.value().current);
-      view = external_orbit.apply(view, camera_context(), view_motion.value().last_missile);
+      view = external_orbit.apply(view, context, view_motion.value().last_missile);
       if(!arcade_mode && simple_controls.source != tfx::flight::control_source::mouse
           && tfx::cockpit::mouse_look::supports(views.value().current)) view = cockpit_look.apply(view);
+      auto const &pose{view_motion.last_pose()};
+      if(player_visual == aircraft_visual) artwork = pose.visible_cockpit(view.forward, aircraft_rotation, context.refuel_phase);
+      auto const entry{artwork ? std::to_underlying(*artwork) + context.refuel_phase : pose.player_model_entry};
+      scene.show_actor(player_visual, entry.has_value());
+      if(entry) scene.actor_event(player_visual, *entry);
     }
 #ifndef NDEBUG
     if(capture) {
@@ -2566,9 +2571,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     // Render instruments once before the canopy consumes their texture pages.
     // Scene cameras use only their small native display size here; enlarging
     // them to the window would cost a second full-resolution world render.
-    bool const virtual_panel{!inspect && !result_evaluated && !designator_view
-      && view_index() != tfx::cockpit::forward_cockpit
-      && view_motion.last_pose().player_model_entry == 19u + camera_context().refuel_phase};
+    bool const virtual_panel{artwork.has_value() && !result_evaluated};
     std::optional<std::string> panel_radio;
     if(virtual_panel) {
       panel_radio = radio_frame->advance(paused ? 0 : launch_elapsed, acceleration.active);
@@ -2603,9 +2606,9 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       }
       if(glass_hud) {
         auto const context{camera_context()};
-        auto const rotation{tfx::render::continuous_basis(context.basis)};
         auto const actual_view{tfx::render::scene_camera(view, video)};
-        hud_vectors.attach_to_glass(actual_view, vec3d{context.position_q8} / tfx::actors::position_unit, rotation);
+        auto const &glass{artwork == tfx::cockpit::cockpit_artwork::rear ? hud_vectors.rear_glass_vertices : hud_vectors.glass_vertices};
+        hud_vectors.attach_to_glass(actual_view, vec3d{context.position_q8} / tfx::actors::position_unit, aircraft_rotation, glass);
         if(flir_hud) {
           // Rain is drawn at instrument resolution. Place it in the scene
           // before filtering so even a raindrop crossing the glass edge is clipped.
@@ -2614,9 +2617,9 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
           hud_vectors.tint_glass(world_renderer.output);
         }
         auto optical{view};
-        optical.right = rotation * vec3d{1, 0, 0};
-        optical.down = rotation * vec3d{0, 1, 0};
-        optical.forward = rotation * vec3d{0, 0, 1};
+        optical.right = aircraft_rotation * vec3d{1, 0, 0};
+        optical.down = aircraft_rotation * vec3d{0, 1, 0};
+        optical.forward = aircraft_rotation * vec3d{0, 0, 1};
         optical.projection_origin = vec2d{tfx::cockpit::vector_hud::glass_origin};
         optical.focal_distance = tfx::cockpit::vector_hud::glass_focal_distance;
         optical.point_focal_distance = optical.focal_distance;

@@ -40,8 +40,13 @@ public:
     {-.1375, -.13, .5025}, {.1375, -.13, .5025}, {.15, -.12, .515},
     {.1825, .0525, .6625}, {-.1825, .0525, .6625}, {-.15, -.12, .515},
   }};
+  // The rear cockpits use the same panel atlas but place the HUD frame higher.
+  static std::array<vec3d, 6> constexpr rear_glass_vertices{{
+    {-.1375, -.1825, .4875}, {.1375, -.1825, .4875}, {.15, -.1725, .5},
+    {.1825, 0, .65}, {-.1825, 0, .65}, {-.15, -.1725, .5},
+  }};
   void begin(vec2<int> const &dimensions);
-  void attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation);
+  void attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation, std::array<vec3d, 6> const &vertices = glass_vertices);
   void line(vec2d const &from, vec2d const &to, vec2<int> const &low, vec2<int> const &high, uint8_t pattern = 255);
   void circle(vec2d const &centre, double radius, render::raster_clip const &clip, bool dotted = false);
   void pixel(vec2d const &point, render::raster_clip const &clip = {});

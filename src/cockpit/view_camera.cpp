@@ -44,6 +44,14 @@ render::camera view_pose::camera(vec2d const &projection_origin) const {
   for(unsigned int axis{0}; axis != 3; ++axis) result.position[axis] = anchor[axis] + subtract(position_q16[axis], wrap(static_cast<uint32_t>(anchor[axis]) << 16)) / 65536.0;
   return result;
 }
+std::optional<cockpit_artwork> view_pose::visible_cockpit(vec3d const &look_direction, mat3d const &aircraft_rotation, uint8_t const refuel_phase) const {
+  if(player_model_entry != std::to_underlying(cockpit_artwork::forward) + refuel_phase
+      && player_model_entry != std::to_underlying(cockpit_artwork::rear) + refuel_phase) return {};
+  // Retail switches artwork at 45 degrees of head yaw. Use the final view
+  // direction so both the keyboard camera and the mouse turn count.
+  auto const local{aircraft_rotation.transpose() * look_direction};
+  return local.z > std::abs(local.x) ? cockpit_artwork::forward : cockpit_artwork::rear;
+}
 view_camera::view_camera(view_motion_state initial)
   : state{std::move(initial)},
     display_angles{render::angle_radians(state.smoothed_angles)},
@@ -194,7 +202,8 @@ bool view_camera::compose(view_control &views, view_camera_context const &contex
   // eye remains within 0xa000 Q16 units of the player anchor.
   bool near{!chase};
   for(auto const offset : {state.offset_q16.x, state.offset_q16.y, state.offset_q16.z}) near = near && offset > -0xa000 && offset < 0xa000;
-  pose.player_model_entry = (near ? (state.heading > -0x2000 && state.heading < 0x2000 ? 19u : 20u) : 21u) + context.refuel_phase;
+  auto const cockpit{state.heading > -0x2000 && state.heading < 0x2000 ? cockpit_artwork::forward : cockpit_artwork::rear};
+  pose.player_model_entry = (near ? std::to_underlying(cockpit) : 21u) + context.refuel_phase;
   return clamped;
 }
 void view_camera::initialise_ground_reference(vec3<int32_t> const &position) {

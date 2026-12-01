@@ -14,12 +14,12 @@ void vector_hud::begin(vec2<int> const &dimensions) {
   painted = false;
   glass.reset();
 }
-void vector_hud::attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation) {
+void vector_hud::attach_to_glass(render::camera const &view, vec3d const &model_position, mat3d const &rotation, std::array<vec3d, 6> const &vertices) {
   glass.emplace(glass_projection{view, mat3d{rotation}, {}});
   std::array<vec3d, 6> points;
   vec3d centre{0, 0, 0};
   for(size_t i{0}; i < points.size(); ++i) {
-    points[i] = view.transform(model_position + rotation * glass_vertices[i]);
+    points[i] = view.transform(model_position + rotation * vertices[i]);
     centre += points[i];
   }
   for(size_t i{0}; i < points.size(); ++i) {
