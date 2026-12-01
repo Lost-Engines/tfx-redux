@@ -6,6 +6,18 @@
 #include "flight/joystick.h"
 
 int main(int const argc, char const *const argv[]) try {
+  for(uint8_t profile{0}; profile != 2; ++profile) {
+    tfx::flight::joystick_buttons stick;
+    using tfx::flight::joystick_action;
+    if(stick.advance(1, profile, 1, false) != joystick_action::fire
+        || stick.advance(1, profile, 25, false) != joystick_action::none
+        || stick.advance(3, profile, 1, false) == joystick_action::fire
+        || stick.advance(1, profile, 25, true) != joystick_action::none
+        || stick.advance(0, profile, 1, false) != joystick_action::none
+        || stick.advance(1, profile, 1, false) != joystick_action::fire
+        || stick.advance(0, profile, 1, false) != joystick_action::none
+        || stick.advance(1, profile, 1, false) != joystick_action::fire) throw std::runtime_error{"Maverick designation needs a separate trigger press for release"};
+  }
   std::ifstream fixture;
   if(argc == 2) fixture.open(argv[1]);
   if(argc > 2 || (argc == 2 && !fixture)) throw std::runtime_error{"expected [FILE]"};

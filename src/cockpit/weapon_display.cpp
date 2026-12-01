@@ -251,7 +251,7 @@ void weapon_display::draw(render::software_renderer &renderer, weapon_display_st
     vec2<int> const position{point({150, 0}).x, math::signed_word(static_cast<uint16_t>(state.attitude.projection_origin.y - 8))};
     render::draw_monochrome(renderer.output, assets.masks[std::to_underlying(instrument_mask::strafe_sight)], {static_cast<uint16_t>(position.x), static_cast<uint16_t>(position.y)}, colour, coverage, renderer.clipping);
   } else {
-    mask(instrument_mask::ground_sight, {132, 28});
+    mask(instrument_mask::ground_sight, ground_sight_centre - vec2<int>{28, 28});
     text({96, 91}, state.weapon);
   }
   right(230, assets.aiming_labels[4]);

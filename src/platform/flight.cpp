@@ -373,6 +373,8 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   std::optional<unsigned int> impact_aircraft;
   std::optional<tfx::weapons::target_reference> ground_designation;
   vec3<int32_t> designated_point{0, 0, 0};
+  std::optional<vec3<int32_t>> hud_ground_point;
+  auto const &maverick{tables.weapons.at(std::to_underlying(tfx::weapons::weapon_id::maverick))};
   std::optional<tfx::sensors::mobile_designation> mobile_designation;
   std::vector<tfx::sensors::surface_contact> ground_contacts;
   int16_t radiation_cursor{0};
@@ -1157,7 +1159,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(!frozen && designate_trigger) {
         designated_point = vec3<int32_t>{vec3<uint32_t>{designator.point} * static_cast<uint32_t>(tfx::actors::position_unit)};
         auto const *weapon{selected_weapon()};
-        if(weapon == &tables.weapons[std::to_underlying(tfx::weapons::weapon_id::maverick)]) {
+        if(weapon == &maverick) {
           mobile_designation = tfx::sensors::nearest_mobile_target(designated_point, ground_contacts);
           if(mobile_designation) designated_point = tfx::sensors::mobile_target_point(surface_actors[surface_index(mobile_designation->slot)].state.pose.position, mobile_designation->offset);
         }
@@ -1388,24 +1390,27 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }
     if(command_fire && !ejected() && !player_disabled && !armament.guns && armament.selected >= 0 && armament.selected < tfx::weapons::cannon_pylon && !player.landed) {
       auto const &weapon{tables.weapons.at(armament.pylons[static_cast<unsigned int>(armament.selected)].weapon)};
-      // Native Space first acquires a ship for Harpoon; a subsequent press releases it. Laser stores require a designation.
       auto const status{player_damage.condition(tfx::flight::aircraft_system::weapons)};
       bool const trigger_available{status != tfx::flight::system_condition::failed && (status != tfx::flight::system_condition::intermittent || air_simulation.random_stream().next() <= 3000)};
       if(trigger_available && !player.collision && weapon.role == tfx::weapons::weapon_role::air) aiming.show_launch();
-      bool acquired_ship{false};
-      if(trigger_available && weapon.category == 13 && !ground_designation) {
-        refresh_ground_contacts();
-        if(auto const slot{tfx::sensors::nearest_ship(player.integer_position, ground_contacts, tables.ship_target_types)}) {
-          ground_designation.emplace(tfx::weapons::target_reference{
-            .actor{tfx::weapons::actor_identity{
-              .pool{tfx::weapons::actor_pool::surface},
-              .index{surface_index(*slot)},
-            }},
-          });
+      bool const needs_target{weapon.role == tfx::weapons::weapon_role::ground && !ground_designation && (weapon.category == 3 || weapon.category == 13)};
+      if(trigger_available && needs_target) {
+        if(weapon.category == 13) {
+          refresh_ground_contacts();
+          if(auto const slot{tfx::sensors::nearest_ship(player.integer_position, ground_contacts, tables.ship_target_types)}) {
+            ground_designation.emplace(tfx::weapons::target_reference{
+              .actor{tfx::weapons::actor_identity{
+                .pool{tfx::weapons::actor_pool::surface},
+                .index{surface_index(*slot)},
+              }},
+            });
+          }
+        } else if(&weapon == &maverick && hud_ground_point && !designator_view && !player.collision && !refuelling.value().phase) {
+          // The early HUD mode holds a fixed point. Z retains its mobile-target tracker.
+          designated_point = vec3<int32_t>{vec3<uint32_t>{*hud_ground_point} * static_cast<uint32_t>(tfx::actors::position_unit)};
+          ground_designation.emplace(tfx::weapons::target_reference{.position{vec3<int32_t>{designated_point}}});
         }
-        acquired_ship = true;
-      }
-      if(trigger_available && !acquired_ship && (weapon.role != tfx::weapons::weapon_role::ground || ground_designation || (weapon.category != 3 && weapon.category != 13))) {
+      } else if(trigger_available) {
         tfx::weapons::target_reference target{.untargeted{true}};
         if(weapon.role == tfx::weapons::weapon_role::ground && ground_designation) {
           target = *ground_designation;
@@ -2239,6 +2244,9 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       .origin{static_cast<int16_t>(view.projection_origin.x), static_cast<int16_t>(view.projection_origin.y)},
       .focal_distance{view.point_focal_distance},
     }};
+    if(mode == tfx::cockpit::aiming_mode::ground && &weapon == &maverick) {
+      hud_ground_point = projection.ground_point(tfx::cockpit::ground_sight_centre + vec2<int>{offset}, player.integer_position);
+    }
     if(glass_hud) {
       // These markers are world directions through the collimator. Retained
       // screen coordinates belong to the freely moving head camera instead.
@@ -2333,6 +2341,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }
   }};
   auto const draw{[&]{
+    hud_ground_point.reset();
     if(!paused) paused_camera_update = false;
     scene.set_render_paused(paused);
     struct restore_scene {
@@ -3547,7 +3556,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         .time_warp_allowed{!player.landed},
       })};
       if(step) {
-        auto const stick_action{simple_controls.source == tfx::flight::control_source::joystick ? stick_buttons.advance(stick_mask, preferences.stick_type, step->world_ticks) : tfx::flight::joystick_action::none};
+        auto const stick_action{simple_controls.source == tfx::flight::control_source::joystick ? stick_buttons.advance(stick_mask, preferences.stick_type, step->world_ticks, selected_weapon() != &maverick) : tfx::flight::joystick_action::none};
         switch(stick_action) {
         case tfx::flight::joystick_action::fire:
           store_trigger = true;

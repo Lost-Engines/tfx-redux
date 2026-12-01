@@ -10,6 +10,9 @@
 
 namespace tfx::cockpit {
 
+// The 57-by-57 ground cross has its centre dot at (28, 28) in the mask.
+inline constexpr vec2<int> ground_sight_centre{160, 56};
+
 enum class aiming_mode {
   navigation,
   air,

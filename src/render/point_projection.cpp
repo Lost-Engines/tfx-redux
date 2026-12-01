@@ -1,10 +1,13 @@
 #include "point_projection.h"
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <limits>
 
 namespace tfx::render {
 namespace {
+int constexpr minimum_depth{16}, maximum_depth{20000};
+
 int32_t wrap(uint32_t const value) {
   return std::bit_cast<int32_t>(value);
 }
@@ -13,8 +16,6 @@ int32_t wrap(uint32_t const value) {
 std::optional<vec2<int16_t>> point_projection::project(vec3<int32_t> const &camera_point) const {
   // Native 0xc5759/0xc57d1 use a truncated reciprocal, then the signed high
   // product. Replacing this with direct division loses negative-pixel rounding.
-  int constexpr minimum_depth{16};
-  int constexpr maximum_depth{20000};
   int32_t const depth{camera_point.z >> 16};
   if(depth < minimum_depth || depth > maximum_depth) return std::nullopt;
   if(focal_distance) {
@@ -45,6 +46,23 @@ vec3<int32_t> point_projection::camera_integer(vec3<int32_t> const &point) const
 }
 std::optional<vec2<int16_t>> point_projection::integer(vec3<int32_t> const &point) const {
   return project(camera_integer(point));
+}
+std::optional<vec3<int32_t>> point_projection::ground_point(vec2<int> const &pixel, vec3<int32_t> const &world_anchor) const {
+  double const focal{focal_distance.value_or(projection_focal_length(opening))};
+  // The HUD paints at pixel centres and the forward projection truncates.
+  vec2d const offset{(vec2d{pixel} + vec2d{0.5, 0.5} - vec2d{origin}) / focal};
+  vec3d ray;
+  vec3<int32_t> eye;
+  for(unsigned int axis{0}; axis != 3; ++axis) {
+    ray[axis] = (offset.x * matrix.data[axis] + offset.y * matrix.data[3 + axis] + matrix.data[6 + axis]) / math::matrix_unit;
+    // The camera retains only the low word of each world coordinate.
+    auto const camera_word{static_cast<uint32_t>(position_q16[axis]) >> 16};
+    eye[axis] = world_anchor[axis] + math::signed_word(static_cast<uint16_t>(camera_word - static_cast<uint32_t>(world_anchor[axis])));
+  }
+  if(eye.y >= 0 || ray.y <= 0) return std::nullopt;
+  double const depth{-static_cast<double>(eye.y) / ray.y};
+  if(depth < minimum_depth || depth > maximum_depth) return std::nullopt;
+  return vec3<int32_t>{eye.x + static_cast<int32_t>(std::lround(ray.x * depth)), 0, eye.z + static_cast<int32_t>(std::lround(ray.z * depth))};
 }
 bool point_projection::sphere_visible(vec3<int32_t> const &point, int16_t const radius) const {
   return camera_sphere_visible(camera_integer(point), radius);

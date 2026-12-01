@@ -18,6 +18,8 @@ struct point_projection {
   vec3<int32_t> camera_integer(vec3<int32_t> const &point) const;
   vec3<int32_t> camera_fixed(vec3<int32_t> const &point_q16) const;
   std::optional<vec2<int16_t>> integer(vec3<int32_t> const &point) const;
+  // Inverse of the integer HUD projection on the game's Y=0 ground plane.
+  std::optional<vec3<int32_t>> ground_point(vec2<int> const &pixel, vec3<int32_t> const &world_anchor) const;
   std::optional<vec2<int16_t>> fixed(vec3<int32_t> const &point_q16) const;
   bool sphere_visible(vec3<int32_t> const &point, int16_t radius) const;
   bool camera_sphere_visible(vec3<int32_t> const &point, int16_t radius) const;

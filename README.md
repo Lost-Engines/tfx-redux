@@ -23,6 +23,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - **A sharp, glowing HUD.** Smooth lines and lettering stay clear at high resolutions. In the virtual cockpit, the display sits on the HUD glass as you look around.
 - **Free external cameras.** Orbit aircraft, missiles and targets with the mouse and move closer or farther away with the wheel. The laser designator also supports mouse aiming and wheel zoom.
 - **Easier weapon loading.** Inspect and rotate a full-resolution aircraft, then click its pylons to place weapons. Leaving the arming screen no longer launches you straight into a mission by accident.
+- **Two ways to aim the Maverick.** Mark a spot through the HUD and press fire again to launch, or aim through the zoomable laser designator.
 - **Revised fuel consumption and tank capacity.** Each aircraft’s internal fuel load and engine consumption are based on published figures. Fuel burn rises with each stage of afterburner, and the Eurofighter’s two 1,000-litre wing tanks add 1,600 kg between them. [Fuel figures and sources](docs/fuel.md)
 - **Pause and compose a shot.** Change views, look around and zoom while the action is frozen, without a pause label covering the image. Flight recordings preserve the view and resolution you were playing with.
 - **More convenient controls.** Escape opens the flight menu, ejection asks for confirmation, and switching to another application lets a long flight continue in the background.

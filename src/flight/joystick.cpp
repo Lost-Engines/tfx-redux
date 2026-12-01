@@ -54,7 +54,7 @@ vec2<int16_t> joystick_axes(vec2f const &normalised, float const scale) {
   return result;
 }
 
-joystick_action joystick_buttons::advance(uint8_t const pressed, uint8_t const stick_type, simulation::timer_ticks const elapsed) {
+joystick_action joystick_buttons::advance(uint8_t const pressed, uint8_t const stick_type, simulation::timer_ticks const elapsed, bool const repeat_fire) {
   // Native 0x86530: timers are signed words; subtraction can wrap.
   for(auto &profile : remaining) {
     for(auto &timer : profile) timer = timer > 0 ? math::signed_word(static_cast<uint16_t>(timer - elapsed)) : 0;
@@ -65,8 +65,16 @@ joystick_action joystick_buttons::advance(uint8_t const pressed, uint8_t const s
   }
   unsigned int const profile{stick_type == 1 ? 1u : 0u};
   auto &timer{remaining[profile][index]};
-  if(timer > 0) return joystick_action::none;
   auto const &command{profiles[profile][index]};
+  if(!(pressed & 1u)) wait_for_trigger_release = false;
+  if(command.action == joystick_action::fire) {
+    if(wait_for_trigger_release) return joystick_action::none;
+    if(!repeat_fire) {
+      wait_for_trigger_release = true;
+      timer = 0;                                                               // A fresh press can confirm a mark immediately.
+    }
+  }
+  if(timer > 0) return joystick_action::none;
   timer = command.repeat;
   return command.action;
 }

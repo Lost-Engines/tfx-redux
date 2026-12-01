@@ -4,7 +4,31 @@
 #include <stdexcept>
 #include "render/point_projection.h"
 
+namespace {
+void check_ground_sight() {
+  tfx::render::point_projection projection{
+    .matrix{},
+    .position_q16{-2 * 65536, -402 * 65536, -6 * 65536},
+    .origin{159, 56},
+    .focal_distance{201},
+  };
+  int constexpr unit{tfx::math::matrix_unit};
+  projection.matrix.data = {0, 0, -unit, 0, unit, 0, unit, 0, 0};
+  vec3<int32_t> const anchor{131070, -402, 196602};
+  vec2<int> const pixel{209, 156};
+  auto const hit{projection.ground_point(pixel, anchor)};
+  if(!hit || *hit != vec3<int32_t>{131874, 0, 196400} || projection.integer(*hit) != vec2<int16_t>{pixel}) throw std::runtime_error{"ground mark missed the HUD cross in wrapped world coordinates"};
+  projection.focal_distance = 402;
+  auto const zoomed{projection.ground_point(pixel, anchor)};
+  if(!zoomed || *zoomed != vec3<int32_t>{132678, 0, 196400} || projection.integer(*zoomed) != vec2<int16_t>{pixel}) throw std::runtime_error{"ground mark missed the HUD cross at a different focal distance"};
+  for(int const y : {55, 56, 57}) {
+    if(projection.ground_point({159, y}, anchor)) throw std::runtime_error{"HUD marked the sky or a point beyond its projection range"};
+  }
+}
+} // anonymous namespace
+
 int main(int const argc, char const *const argv[]) try {
+  check_ground_sight();
   std::ifstream fixture;
   if(argc == 2) {
     fixture.open(argv[1]);

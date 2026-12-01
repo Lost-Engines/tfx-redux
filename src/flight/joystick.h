@@ -23,7 +23,8 @@ enum class joystick_action {
 struct joystick_buttons {
   // The native dispatcher decrements both profile tables, even when one is idle.
   std::array<std::array<int16_t, 16>, 2> remaining{};
-  joystick_action advance(uint8_t pressed, uint8_t stick_type, simulation::timer_ticks elapsed);
+  bool wait_for_trigger_release{false};
+  joystick_action advance(uint8_t pressed, uint8_t stick_type, simulation::timer_ticks elapsed, bool repeat_fire = true);
 };
 
 } // namespace tfx::flight
