@@ -54,6 +54,7 @@ struct aerodynamic_surface_context {
   double metres_per_second{0};
   double density{0};
   double dynamic_pressure{0};
+  double store_drag{0};
   double flap_fraction{0};
   double gear_fraction{0};
   double air_brake_fraction{0};

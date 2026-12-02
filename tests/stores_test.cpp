@@ -1,6 +1,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
+#include "flight/aerodynamic_surfaces.h"
 #include "flight/stores.h"
 
 namespace {
@@ -33,6 +34,16 @@ auto main()->int try {
   require(effects.moment_a == 500 && effects.moment_b == 1000, "mounted-store moment contributions differ");
   require(effects.total_moment_a == 1500 && effects.total_moment_b == 3000, "airframe plus store moments differ");
   require(effects.fuel_capacity == 4500 && !effects.fuel_tank, "ordinary stores changed internal fuel capacity");
+  tfx::flight::aerodynamic_surface_parameters const wing{.wing_area{50}};
+  tfx::flight::aerodynamic_surface_context flight{.dynamic_pressure{10000}, .store_drag{effects.drag}};
+  tfx::flight::aerodynamic_surface_state forces;
+  tfx::flight::update_aerodynamic_surfaces(forces, wing, flight);
+  require(forces.drag == 125000, "externally carried stores must add q times wing area times their drag coefficient");
+  for(auto const craft : {tfx::flight::player_aircraft::nighthawk, tfx::flight::player_aircraft::raptor}) {
+    flight.aircraft = craft;
+    tfx::flight::update_aerodynamic_surfaces(forces, wing, flight);
+    require(forces.drag == 0, "internal stores added external drag");
+  }
   for(auto const slot : {2, 5}) {
     stores[slot].occupied = true;
     stores[slot].properties.fuel_tank = true;

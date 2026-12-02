@@ -9,9 +9,10 @@
 namespace tfx::flight {
 
 unsigned int constexpr store_slots{10};
+// One 1,000-litre tank filled at 0.80 kg/litre.
+int constexpr eurofighter_tank_fuel_kg{800};
 constexpr double external_fuel_capacity_kg(player_aircraft const aircraft) {
-  // TFX fits the Eurofighter's two 1,000-litre tanks together.
-  return aircraft == player_aircraft::eurofighter ? 2 * 1000 * 0.80 : 0.0;
+  return aircraft == player_aircraft::eurofighter ? 2 * eurofighter_tank_fuel_kg : 0.0;
 }
 struct store_properties {
   int16_t mass_kg{0};

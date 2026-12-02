@@ -317,6 +317,12 @@ void aerodynamic_airframe::use_carrier_setup() {
 aerodynamic_coefficient_parameters aerodynamic_airframe::initial_coefficients(double const previous_flap_lift_offset) const {
   using calculation = double;
   auto result{coefficient_base};
+  if(stores_and_mounts.stores.aircraft == player_aircraft::nighthawk) {
+    // Earlier onset of TFX's wave drag gives the Nighthawk its Mach 0.85
+    // maximum in level flight without limiting the speed it can reach in a dive.
+    result.critical_mach = .78;
+    result.full_wave_drag_mach = .95;
+  }
   auto const &p{surfaces};
   double constexpr control_multiplier{2.8};
   double constexpr moment_scale{.00001};

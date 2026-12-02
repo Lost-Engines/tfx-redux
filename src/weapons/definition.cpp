@@ -1,6 +1,7 @@
 #include "definition.h"
 #include <bit>
 #include <stdexcept>
+#include <utility>
 
 namespace tfx::weapons {
 namespace {
@@ -44,6 +45,7 @@ std::vector<definition> load_definitions(std::span<uint8_t const> const executab
   unsigned int constexpr records{data_file + 0x809c};
   unsigned int constexpr record_bytes{48};
   unsigned int constexpr code_file{0x70aa4};
+  int16_t constexpr eurofighter_empty_tank_kg{170}; // German MoD, Bundestag 19/4396, p. 8.
   auto const name{[&](uint32_t const address){
     std::string text;
     for(unsigned int index{0}; index != 32; ++index) {
@@ -64,7 +66,7 @@ std::vector<definition> load_definitions(std::span<uint8_t const> const executab
       .role{static_cast<weapon_role>(source.byte(at + 20))},
       .category{source.byte(at + 29)},
       .impact_effects{source.byte(at + 30) != 2},
-      .mass{source.signed_le16(at + 31)},
+      .mass{index == std::to_underlying(weapon_id::fuel_tank) ? eurofighter_empty_tank_kg : source.signed_le16(at + 31)},
       .mount_masks{source.le16(at + 23), source.le16(at + 27), source.le16(at + 25)},
       .range{std::bit_cast<int32_t>(source.le32(at + 35))},
       .minimum_range{source.signed_le16(at + 33)},

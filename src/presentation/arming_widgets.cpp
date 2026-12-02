@@ -100,24 +100,9 @@ flight::store_effects draw_arming_widgets(render::software_renderer &renderer, a
   corners[3].y = static_cast<int16_t>(top + 10);
   outline(renderer, corners);
   label(renderer, assets.maximum, {138, 175}, {137, 174});
-  uint16_t mass{0};
-  flight::loadout stores;
-  for(unsigned int slot{0}; slot != flight::store_slots; ++slot) {
-    auto const &pylon{inventory.pylons[slot]};
-    if(pylon.weapon == weapons::empty_pylon) continue;
-    auto const &weapon{weapons[pylon.weapon]};
-    mass = static_cast<uint16_t>(mass + weapon.mass);
-    stores[slot] = {
-      .position{vec3d{profile.mounts[slot]}},
-      .properties{
-        .mass_kg{weapon.mass},
-        .drag{weapon.drag},
-        .fuel_tank{weapon.role == weapons::weapon_role::external_tank},
-      },
-      .occupied{pylon.count != 0},
-    };
-  }
-  label(renderer, number(assets.mass_format, static_cast<double>(math::signed_word(mass) * static_cast<double>(2.2))), {30, 175}, {29, 174});
+  auto const effects{flight::accumulate_stores(profile.stores, inventory.flight_stores(profile.mounts))};
+  double const external_fuel{effects.fuel_capacity - profile.stores.fuel_capacity};
+  label(renderer, number(assets.mass_format, (effects.mass_kg + external_fuel) * 2.2), {30, 175}, {29, 174});
   if(!state.selected) {
     label(renderer, assets.internal, {150, 13}, {149, 12});
   } else {
@@ -126,7 +111,8 @@ flight::store_effects draw_arming_widgets(render::software_renderer &renderer, a
     if(std::to_underlying(weapon.role) < assets.roles.size()) label(renderer, assets.roles[std::to_underlying(weapon.role)], {157, 13}, {156, 12});
     if(weapon.category < assets.categories.size()) label(renderer, assets.categories[weapon.category], {170, 13}, {169, 12});
     label(renderer, weapon.label, {225, 175}, {224, 174});
-    label(renderer, number(assets.store_mass_format, static_cast<double>(weapon.mass * static_cast<double>(2.2))), {275, 175}, {274, 174});
+    int const loaded_mass{weapon.mass + (weapon.role == weapons::weapon_role::external_tank ? flight::eurofighter_tank_fuel_kg : 0)};
+    label(renderer, number(assets.store_mass_format, loaded_mass * 2.2), {275, 175}, {274, 174});
     if(aircraft == 0) label(renderer, number(assets.store_drag_format, static_cast<double>(static_cast<double>(weapon.drag) * 10000)), {225, 192}, {224, 191});
     if(id >= state.first_store && id < state.first_store + assets.rows.size()) {
       auto const &row{assets.rows[id - state.first_store]};
@@ -135,7 +121,6 @@ flight::store_effects draw_arming_widgets(render::software_renderer &renderer, a
       outline(renderer, {{vec2<int16_t>{low}, {high.x, low.y}, vec2<int16_t>{high}, {low.x, high.y}}});
     }
   }
-  auto const effects{flight::accumulate_stores(profile.stores, stores)};
   auto const percent{static_cast<double>(static_cast<double>(effects.moment_a) / effects.total_moment_a * 100)};
   label(renderer, number(assets.inertia_format, percent), {6, 22}, {7, 23});
   return effects;

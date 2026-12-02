@@ -44,7 +44,9 @@ void update_aerodynamic_surfaces(aerodynamic_surface_state &state, aerodynamic_s
   calculation const brake{static_cast<calculation>(p.air_brake_drag) * context.air_brake_fraction};
   calculation const gear{static_cast<calculation>(p.gear_drag) * context.gear_fraction};
   calculation const elevator{static_cast<calculation>(p.elevator_drag) * context.elevator * p.maximum_elevator_angle * context.elevator * p.maximum_elevator_angle};
-  state.drag_coefficient = static_cast<double>(induced + c.zero_lift_drag + brake + gear + elevator);
+  // Only the Eurofighter carries its stores externally in TFX.
+  double const external_drag{context.aircraft == player_aircraft::eurofighter ? context.store_drag : 0.};
+  state.drag_coefficient = static_cast<double>(induced + c.zero_lift_drag + brake + gear + elevator + external_drag);
   state.drag = static_cast<double>((static_cast<calculation>(p.chute_area) * chute_drag_coefficient * static_cast<int>(context.chute_deployed) + static_cast<calculation>(p.wing_area) * state.drag_coefficient) * context.dynamic_pressure);
   if(context.calculate_moments) {
     calculation pitch{alpha * c.pitch_stability * speed + static_cast<calculation>(p.zero_pitch_moment) * speed};

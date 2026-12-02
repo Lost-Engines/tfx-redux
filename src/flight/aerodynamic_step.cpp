@@ -192,6 +192,7 @@ aerodynamic_tick_events advance_aerodynamic_flight(aerodynamic_flight &state, da
     .metres_per_second{data.metres_per_second},
     .density{data.atmosphere.density},
     .dynamic_pressure{data.dynamic_pressure},
+    .store_drag{state.stores.drag},
     .flap_fraction{manual.flap_fraction},
     .gear_fraction{state.gear_fraction},
     .air_brake_fraction{manual.air_brake_fraction},

@@ -1,6 +1,6 @@
 # TFX Redux
 
-**TFX: Tactical Fighter Experiment**, rebuilt for modern computers with high-resolution graphics, longer view distances and a fully working 3D cockpit. Fly the Eurofighter, F-22 Raptor and F-117 Nighthawk through the original campaigns, with the original aircraft, scenery, soundtrack and flight dynamics.
+**TFX: Tactical Fighter Experiment**, rebuilt for modern computers with high-resolution graphics, longer view distances and a fully working 3D cockpit. Fly the Eurofighter, F-22 Raptor and F-117 Nighthawk through the original campaigns, with TFX’s scenery and soundtrack.
 
 [Screenshot gallery](https://lost-engines.github.io/tfx-redux/)
 
@@ -25,14 +25,15 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - **Free external cameras.** Orbit aircraft, missiles and targets with the mouse and move closer or farther away with the wheel. The laser designator also supports mouse aiming and wheel zoom.
 - **Easier weapon loading.** Inspect and rotate a full-resolution aircraft, then click its pylons to place weapons. Leaving the arming screen no longer launches you straight into a mission by accident.
 - **Two ways to aim the Maverick.** Mark a spot through the HUD and press fire again to launch, or aim through the zoomable laser designator.
-- **Revised fuel consumption and tank capacity.** Each aircraft’s internal fuel load and engine consumption are based on published figures. Fuel burn rises with each stage of afterburner, and the Eurofighter’s two 1,000-litre wing tanks add 1,600 kg between them. [Fuel figures and sources](docs/fuel.md)
-- **Airspeed-dependent thrust.** In Military Spec and Realistic, the power available for acceleration and climb varies with airspeed and altitude. Switch it off under **Escape → Realism → Airspeed Thrust** for the original engine response. [Thrust model and flight comparisons](docs/thrust.md)
+- **Revised fuel consumption and tank capacity.** Each aircraft’s internal fuel load and engine consumption are based on published figures. The Eurofighter’s wing tanks carry 1,600 kg of fuel between them and weigh about 340 kg empty. [Fuel figures and sources](docs/fuel.md)
+- **Airspeed-dependent thrust.** In Military Spec and Realistic, engine thrust varies with airspeed and altitude. The F-22 can sustain Mach 1.58 without afterburner, while the F-117 tops out around Mach 0.85 in level flight. **Escape → Realism → Airspeed Thrust** switches the engine response back to the original setting. [Flight comparisons](docs/thrust.md)
 - **Pause and compose a shot.** Change views, look around and zoom while the action is frozen, without a pause label covering the image. Flight recordings preserve the view and resolution you were playing with.
 - **More convenient controls.** Escape opens the flight menu, ejection asks for confirmation, and switching to another application lets a long flight continue in the background.
 - **Independent CD and synth music.** Keep the CD soundtrack for flight while choosing FM, LAPC-I, SCC-1A or SC-55 for the menus, briefings and cinematics. Switch CD music on or off from the flight menu.
 
 ## Fixes to original-game bugs
 
+- External stores on the Eurofighter now produce the drag shown on the arming screen. Dropping the tanks sheds their weight and drag.
 - In Realistic mode the F-22 stays on the catapult while the engines spool up. Aircraft lift off when the wings take their weight, so a normal keyboard takeoff keeps the landing gear intact.
 - Fast mouse movement at low frame rates no longer causes wildly exaggerated pitch or roll inputs.
 - Enabling wind now keeps it enabled when starting a mission or returning from rearming.

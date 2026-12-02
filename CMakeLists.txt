@@ -1768,6 +1768,10 @@ if(BUILD_TESTING)
   configure_first_party(airspeed_thrust_tests)
   add_test(NAME flight.redux_airspeed_thrust COMMAND airspeed_thrust_tests)
 
+  add_executable(flight_envelope_probe tests/flight_envelope_probe.cpp)
+  target_link_libraries(flight_envelope_probe PRIVATE tfx_core)
+  configure_first_party(flight_envelope_probe)
+
   add_executable(stores_probe tests/stores_probe.cpp)
   target_link_libraries(stores_probe PRIVATE tfx_core)
   configure_first_party(stores_probe)

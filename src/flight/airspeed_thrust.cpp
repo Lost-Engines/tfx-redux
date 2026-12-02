@@ -44,7 +44,14 @@ thrust_ratings available_airspeed_thrust(aerodynamic_powerplant_parameters const
     };
     return std::lerp(at_height(table[row]), at_height(table[row + 1]), speed - row) / table.front().front() * ceiling_fraction;
   };
-  double const dry_newtons{engine.dry_thrust * fraction(dry)};
+  double dry_newtons{engine.dry_thrust * fraction(dry)};
+  if(engine.aircraft == player_aircraft::raptor && mach > 1.) {
+    // The F-16 table ends at Mach 1. Calibrate the Raptor's dry extension
+    // against the manual's Mach 1.58 level supercruise in the TFX airframe.
+    constexpr double supercruise_mach{1.58}, supercruise_factor{1.72};
+    double const progress{std::min((mach - 1.) / (supercruise_mach - 1.), 1.)};
+    dry_newtons *= std::lerp(1., supercruise_factor, progress);
+  }
   double const maximum{engine.afterburner_stages ? (engine.dry_thrust + engine.afterburner_thrust) * fraction(full_reheat) : dry_newtons};
   return {.dry{dry_newtons}, .maximum{maximum}};
 }
