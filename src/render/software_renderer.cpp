@@ -59,6 +59,8 @@ void software_renderer::polygon(std::span<screen_vertex const> const vertices, u
   /// Half-open software spans; interpolate palette indices and UVs in screen space, preserving authored paint order
   if(vertices.size() < 3) return;
   bool const shaded{texture.empty() && std::ranges::all_of(vertices, [](auto const &v){return v.shade >= 0;})};
+  // Retain the VGA palette interpolation at native resolution.
+  bool const native_shading{shaded && output.size == vec2<int>{screen_width, screen_height}};
   double top{static_cast<double>(output.size.y)};
   double bottom{0};
   for(auto const &v : vertices) {
@@ -72,7 +74,8 @@ void software_renderer::polygon(std::span<screen_vertex const> const vertices, u
   int const bottom_row{static_cast<int>(std::lround(bottom))};
   int const top_row{static_cast<int>(std::lround(top))};
   for(int y{mode == 4 ? bottom_row : last - 1}; y >= (mode == 4 ? top_row : first); --y) {
-    double const sample{mode == 4 ? (y == bottom_row ? y - 1e-9 : y) : shaded ? y : y + .5};
+    // Adjacent flat, textured and shaded faces must cover the same pixel centres.
+    double const sample{mode == 4 ? (y == bottom_row ? y - 1e-9 : y) : y + .5};
     hits.clear();
     for(size_t i{0}; i != vertices.size(); ++i) {
       auto const *a{&vertices[i]};
@@ -86,7 +89,8 @@ void software_renderer::polygon(std::span<screen_vertex const> const vertices, u
         int const first_colour{static_cast<int>(a->shade * 256)};
         int const difference{static_cast<int>(b->shade * 256) - first_colour};
         double const step{difference * 2 * std::floor(32768 / std::max(1.0, height)) / 65536};
-        shade = std::floor(first_colour + .5 + (std::abs(difference) >= height ? step / 2 : 0) + step * (y - a->position.y)) / 256;
+        double const shade_y{native_shading ? y : sample};
+        shade = std::floor(first_colour + .5 + (std::abs(difference) >= height ? step / 2 : 0) + step * (shade_y - a->position.y)) / 256;
       }
       hits.push_back({
         .position{a->position + (b->position - a->position) * t},

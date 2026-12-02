@@ -141,6 +141,36 @@ void check_nighthawk_canopy(tfx::world::assets &assets, tfx::resources::executab
   }
 }
 
+void check_shared_face_edges(tfx::resources::executable_tables const &tables) {
+  tfx::render::software_renderer renderer{tables};
+  // The Raptor's flat canopy meets a shaded fuselage at a shallow angle.
+  for(auto const &size : {vec2<int>{320, 200}, vec2<int>{960, 600}}) {
+    renderer.output.resize(size);
+    renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, size - vec2<int>{1, 1});
+    for(bool rising : {false, true}) {
+      std::array<tfx::render::screen_vertex, 4> corners{{
+        {{12.25, 10.25}, {}, -1}, {{78.25, 10.25}, {}, -1},
+        {{78.25, 25.75}, {}, -1}, {{12.25, 25.75}, {}, -1},
+      }};
+      if(rising) std::ranges::rotate(corners, corners.begin() + 1);
+      std::array shaded{corners[0], corners[1], corners[2]};
+      std::array flat{corners[0], corners[2], corners[3]};
+      for(auto &vertex : shaded) vertex.shade = 60;
+      renderer.output.pixels.fill(250);
+      renderer.polygon(flat, 20);
+      renderer.polygon(shaded, 60);
+      auto const first{renderer.output.pixels};
+      for(int y{10}; y < 26; ++y) {
+        for(int x{12}; x < 78; ++x) require(first[y * size.x + x] != 250, "background shows through a shared face edge");
+      }
+      renderer.output.pixels.fill(250);
+      renderer.polygon(shaded, 60);
+      renderer.polygon(flat, 20);
+      require(first == renderer.output.pixels, "adjacent faces overlap at their shared edge");
+    }
+  }
+}
+
 void check_night_effects(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &night) {
   tfx::render::software_renderer renderer{tables};
   renderer.output.resize({640, 400});
@@ -202,6 +232,7 @@ int main(int argc, char const *const argv[]) try {
   auto const setup{tfx::missions::initialise(mission.script)};
   tfx::world::environment const environment{game, mission.grid_name(), setup.environment};
   tfx::world::assets assets{game};
+  check_shared_face_edges(tables);
   check_valley_intercept(assets, tables, environment);
   check_nighthawk_canopy(assets, tables, environment);
   check_night_effects(assets, tables, tfx::world::environment{game, "columbia", "colum_nc"});
