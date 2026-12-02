@@ -1,4 +1,6 @@
 #include "assets.h"
+#include <algorithm>
+#include <array>
 #include <stdexcept>
 
 namespace tfx::world {
@@ -16,7 +18,16 @@ render::colour_map const &assets::model_colours(uint8_t const row) const {
 models::shape const &assets::shape(std::string const &name) {
   /// Cache decoded programs by their native model names; no extracted metadata is needed
   if(auto const found{shapes.find(name)}; found != shapes.end()) return found->second;
-  return shapes.emplace(name, game.read("3/" + name + ".3")).first->second;
+  auto &model{shapes.emplace(name, game.read("3/" + name + ".3")).first->second};
+  if(name == "f_22") {
+    // The narrow strip between canopy vertices 56 and 99 crosses to the far
+    // corner (135). Its mirror, 61–8–135, shows which corner belongs here.
+    constexpr std::array<uint16_t, 4> crossing{184, 135, 56, 99};
+    for(auto &[address, face] : model.instructions) {
+      if(face.opcode == 2 && std::ranges::equal(face.operands, crossing)) face.operands[1] = 134;
+    }
+  }
+  return model;
 }
 
 definition const &assets::object(std::string const &name) {

@@ -172,6 +172,30 @@ void check_shared_face_edges(tfx::resources::executable_tables const &tables) {
   }
 }
 
+void check_raptor_canopy(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &environment) {
+  vec3d const origin{500000, -1000, 500000};
+  tfx::world::scene scene{environment, assets};
+  scene.create_actor("f_22", origin, {0, 0, 0}, true);
+  tfx::render::software_renderer renderer{tables};
+  vec2<int> const size{960, 600};
+  renderer.output.resize(size);
+  renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, size - vec2<int>{1, 1});
+  for(double side : {-1., 1.}) {
+    // Aim at the centroid of the thin frame triangle. The original starboard
+    // triangle reached across the cockpit and revealed glass (ink 112) here.
+    auto const centre{origin + vec3d{side * (.15 + .4025 + .39), .25 + .2175 + .2175, 1.7125 + .9625 + .9625} / 3.0};
+    for(double pitch : {-24., -42., -60.}) {
+      auto eye{tfx::render::inspection_camera(centre, -side * std::numbers::pi / 2, pitch * std::numbers::pi / 180)};
+      eye.position = centre - eye.forward * 5.0;
+      auto const view{tfx::render::scene_camera(eye, {.resolution{vec2<int>{size}}, .field_of_view{14.}})};
+      renderer.output.pixels.fill(255);
+      scene.draw(renderer, view, 1);
+      auto const pixel{vec2<int>{view.project(view.transform(centre))}};
+      require(renderer.output.pixels[pixel.y * size.x + pixel.x] == assets.model_colours(0)[184], "gap in the Raptor canopy frame");
+    }
+  }
+}
+
 void check_raptor_hit(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &environment) {
   vec3<int32_t> const origin{500000, -1000, 500000};
   tfx::world::scene scene{environment, assets};
@@ -312,6 +336,7 @@ int main(int argc, char const *const argv[]) try {
   tfx::world::environment const environment{game, mission.grid_name(), setup.environment};
   tfx::world::assets assets{game};
   check_shared_face_edges(tables);
+  check_raptor_canopy(assets, tables, environment);
   check_raptor_hit(assets, tables, environment);
   check_abandoned_aircraft(assets, tfx::world::environment{game, "yugoslav", "yugos_d"});
   check_valley_intercept(assets, tables, environment);
