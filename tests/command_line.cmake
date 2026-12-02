@@ -99,14 +99,16 @@ else()
 endif()
 
 if(help MATCHES "--resolution")
-  foreach(option replay resolution fov draw-distance lod-scale)
+  foreach(option replay resolution fov draw-distance lod-scale enable-airspeed-thrust disable-airspeed-thrust)
     if(NOT help MATCHES "--${option}")
       message(FATAL_ERROR "Redux --${option} is missing from help")
     endif()
   endforeach()
   check_cli(failure "TFX needs the original game files" --data-dir "${missing_install}"
+    --enable-airspeed-thrust --disable-airspeed-thrust --enable-airspeed-thrust
     --resolution=913x617 --resolution auto --scale=2 --fov 90
     --draw-distance=infinite --lod-scale=0.1 --replay "${missing_install}/video.rec")
+  check_cli(failure "argument" --disable-airspeed-thrust=true --help)
   if(help MATCHES "--inspect")
     check_cli(failure "requires --mission and --screenshot" --capture-scene scene.txt)
   else()

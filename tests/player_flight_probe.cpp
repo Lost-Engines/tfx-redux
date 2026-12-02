@@ -167,6 +167,7 @@ int main(int const argc, char const *const argv[]) try {
             .route_cells{route},
           },
           .recovery_available{true},
+          .airspeed_thrust{false}, // This probe compares player callbacks with the DOS executable.
         },
         .basic_controls{
           .pitch_delta{static_cast<int16_t>(pitch)},

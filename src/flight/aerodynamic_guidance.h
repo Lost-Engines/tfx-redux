@@ -29,6 +29,7 @@ struct aerodynamic_guidance_context {
   double roll_moment{0};
   double pitch_moment{0};
   double previous_drag{0};
+  std::optional<double> available_maximum_thrust{};
   double rudder_effectiveness{.3};
   bool followed_aircraft{false};
   bool time_warp{false};

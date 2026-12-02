@@ -48,14 +48,14 @@ configuration_menu_assets::configuration_menu_assets(std::span<uint8_t const> co
   unavailable_on = string(0x2654);
 }
 
-configuration_menu::configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *const audio, bool const graphics_enabled)
+configuration_menu::configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *const audio, configuration::graphics_settings *const redux)
   :
   preferences{preferences},
     assets{assets},
     font{font},
     video_name{recording_name},
     audio{audio},
-    graphics_enabled{graphics_enabled} {
+    redux{redux} {
   rebuild();
 }
 configuration_page configuration_menu::page() const {
@@ -152,12 +152,15 @@ void configuration_menu::rebuild() {
     for(unsigned int row{0}; row != items.size(); ++row) {
       for(unsigned int index{0}; index != 2; ++index) add(assets.switches[index], static_cast<uint8_t>(10 + index * 3), static_cast<uint8_t>(5 + row * 2), items[row], static_cast<uint8_t>(index), values[row] == index);
     }
+    if(redux) {
+      for(unsigned int index{0}; index != 2; ++index) add(assets.switches[index], static_cast<uint8_t>(10 + index * 3), 15, configuration_item::airspeed_thrust, static_cast<uint8_t>(index), redux->airspeed_thrust_enabled() == (index != 0));
+    }
   }
   add("EJECT", 32, 17, configuration_item::eject);
   add(assets.quit, 5, 17, configuration_item::quit);
   add(assets.resume, 13, 17, configuration_item::resume);
   add(current == configuration_page::main ? assets.realism_title : assets.main_title, 23, 17, configuration_item::change_page);
-  if(graphics_enabled) add("GRAPHICS", 29, 0, configuration_item::graphics);
+  if(redux) add("GRAPHICS", 29, 0, configuration_item::graphics);
 }
 configuration_action configuration_menu::select(unsigned int const index) {
   if(index >= buttons.size()) return configuration_action::none;
@@ -220,6 +223,10 @@ configuration_action configuration_menu::select(unsigned int const index) {
     break;
   case configuration_item::temperature:
     preferences.effects.temperature = value;
+    break;
+  case configuration_item::airspeed_thrust:
+    redux->airspeed_thrust = value != 0;
+    redux->airspeed_thrust_override.reset();
     break;
   case configuration_item::change_page:
     current = current == configuration_page::main ? configuration_page::realism : configuration_page::main;
@@ -335,6 +342,7 @@ void configuration_menu::draw(render::framebuffer &target) const {
     labels(assets.main_labels);
   } else {
     labels(assets.realism_labels);
+    if(redux) font.draw(target, {78 - font.measure("AIRSPEED THRUST"), 154}, "AIRSPEED THRUST", dialogue_palette_base + 15);
   }
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include "flight/aircraft.h"
 #include "flight/damage.h"
 
@@ -40,14 +41,23 @@ struct aerodynamic_powerplant {
   int16_t fuel_readout{0};
   uint8_t afterburner_control{0};
   uint8_t afterburner_display{0};
+  double thrust_with_engine_health(double healthy_thrust) const;
   bool stop_afterburner();
   afterburner_change increase_afterburner(unsigned int stages);
   afterburner_change decrease_afterburner();
 };
+// Combined thrust of both healthy engines in newtons at the current flight condition.
+struct thrust_ratings {
+  double dry{0};
+  double maximum{0};
+};
+thrust_ratings available_airspeed_thrust(aerodynamic_powerplant_parameters const &engine, double mach, double altitude_km);
+
 struct aerodynamic_powerplant_context {
   double altitude_km{0};
   double seconds{.02};
   bool time_warp{false};
+  std::optional<thrust_ratings> airspeed_ratings{};
 };
 
 // Native 0x9cc54: throttle, afterburner, altitude, engine availability and

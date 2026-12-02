@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include "configuration/graphics.h"
+#include "presentation/configuration_menu.h"
 #include "presentation/graphics_menu.h"
 
 void require(bool ok, char const *message) {
@@ -39,6 +40,10 @@ int main() try {
   }
   state = parse_graphics("# test\r\nRESOLUTION=1001x603\r\nFOV=97.25\nDRAW_DISTANCE=INFINITE\nLOD_SCALE=0\nWINDOW_SCALE=2\nUNKNOWN=kept out\n");
   require(!state.audio.engine && !state.audio.cd_music, "old Redux graphics configuration changed music selection");
+  require(state.airspeed_thrust_enabled(), "existing installations must start with airspeed thrust");
+  require(!parse_graphics("AIRSPEED_THRUST=off\r\n").airspeed_thrust_enabled() && parse_graphics("AIRSPEED_THRUST=1\n").airspeed_thrust_enabled(), "airspeed thrust switch parsing");
+  state.airspeed_thrust = false;
+  state.airspeed_thrust_override = true;
   state.audio.engine = tfx::configuration::music_engine::sc55;
   state.audio.cd_music = true;
   require(!state.video.automatic_resolution && state.video.resolution == vec2<int>{1001, 603} && state.video.field_of_view == 97.25 && state.video.draw_distance == 0 && state.video.lod_scale == 0 && state.window_scale == 2, "saved graphics parsing changed values");
@@ -75,6 +80,7 @@ int main() try {
   auto const &fresh{defaults.value()};
   require(fresh.video.automatic_resolution && fresh.video.draw_distance == 16 && fresh.video.lod_scale == .1 && fresh.video.field_of_view == graphics_settings{}.video.field_of_view && fresh.window_scale == 0, "Defaults did not restore all graphics choices");
   require(fresh.audio.engine == state.audio.engine && fresh.audio.cd_music == state.audio.cd_music, "graphics Defaults changed audio choices");
+  require(!fresh.airspeed_thrust && fresh.airspeed_thrust_enabled(), "graphics Defaults changed the saved or overridden flight model");
   graphics_menu limits{font, state};
   limits.click({276, 108});
   require(limits.value().video.draw_distance == 0, "infinite distance wrapped incorrectly");
@@ -101,6 +107,17 @@ int main() try {
   auto loaded{load_graphics(root)};
   require(loaded.video.field_of_view == state.video.field_of_view && loaded.video.resolution == state.video.resolution && loaded.window_scale == state.window_scale && loaded.video.draw_distance == 0, "saved choices lost precision or values");
   require(loaded.audio.engine == state.audio.engine && loaded.audio.cd_music == true, "graphics save lost independent CD/synth choices");
+  require(!loaded.airspeed_thrust_enabled() && !loaded.airspeed_thrust_override, "a graphics save persisted the command-line thrust override");
+  tfx::configuration::settings preferences;
+  tfx::presentation::configuration_menu_assets assets{font_bytes};
+  std::string recording;
+  tfx::presentation::configuration_menu flight_menu{preferences, assets, font, recording, nullptr, &state};
+  flight_menu.click({202, 171});
+  require(flight_menu.page() == tfx::presentation::configuration_page::realism, "could not reach the Realism menu");
+  flight_menu.click({99, 155});
+  require(!state.airspeed_thrust_enabled() && !state.airspeed_thrust_override, "Realism off did not take over from the launch flag");
+  flight_menu.click({123, 155});
+  require(state.airspeed_thrust_enabled(), "Realism on did not apply");
   state.video.automatic_resolution = true;
   state.video.lod_scale = .05;
   state.audio.cd_music = false;
@@ -108,6 +125,7 @@ int main() try {
   loaded = load_graphics(root);
   require(loaded.video.automatic_resolution && loaded.video.lod_scale == .05, "replacement save failed");
   require(loaded.audio.engine == tfx::configuration::music_engine::sc55 && loaded.audio.cd_music == false, "CD off was not preserved independently of the selected synth");
+  require(loaded.airspeed_thrust_enabled(), "Realism selection did not survive a restart");
   std::ifstream original{root / "TFX.CFG"};
   std::string line;
   std::getline(original, line);

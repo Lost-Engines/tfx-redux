@@ -108,7 +108,8 @@ presentation::configuration_action configure_flight(window &window, resources::e
     .cd_available{sound && sound->cd_music_available()},
     .cd_enabled{sound && sound->cd_music_enabled()},
   };
-  presentation::configuration_menu menu{preferences, tables.configuration_widgets(), tables.interface_font(), recording_name, &audio, graphics && !quit_prompt};
+  bool const saved_airspeed_thrust{graphics && graphics->airspeed_thrust};
+  presentation::configuration_menu menu{preferences, tables.configuration_widgets(), tables.interface_font(), recording_name, &audio, quit_prompt ? nullptr : graphics};
   if(quit_prompt) menu.request_quit();
   auto palette{colours};
   for(unsigned int shade{0}; shade != 16; ++shade) {
@@ -188,6 +189,13 @@ presentation::configuration_action configure_flight(window &window, resources::e
   }
   window.set_key_callback(previous_key);
   glfwSetWindowUserPointer(host, previous_input);
+  if(graphics && graphics->airspeed_thrust != saved_airspeed_thrust) {
+    try {
+      configuration::save_graphics(directory, *graphics);
+    } catch(std::exception const &error) {
+      std::cerr << "Airspeed thrust preference could not be saved: " << error.what() << '\n';
+    }
+  }
   if(!quit_prompt && !configuration::save_preferences(directory, preferences)) std::cerr << "Flight preferences could not be saved: TFX.CFG is missing, empty or too large.\n";
   return result;
 }

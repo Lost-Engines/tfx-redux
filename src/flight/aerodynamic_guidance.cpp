@@ -1,4 +1,5 @@
 #include "aerodynamic_guidance.h"
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -74,7 +75,10 @@ aerodynamic_guidance_events update_aerodynamic_guidance(aerodynamic_guidance &st
   int32_t const phase{-static_cast<int32_t>(math::signed_word(static_cast<uint16_t>(targets.heading - static_cast<uint16_t>(data.track_heading))))};
   state.heading_error = static_cast<double>(wide(native_pi) * phase * inverse_angle_half_turn);
   state.ground_speed = static_cast<double>(std::sqrt(wide(motion.velocity_ned.y) * motion.velocity_ned.y + wide(motion.velocity_ned.x) * motion.velocity_ned.x + wide(motion.velocity_ned.z) * motion.velocity_ned.z));
-  state.climb_speed_limit = static_cast<double>((wide(context.engine.dry_thrust) + context.engine.afterburner_thrust - context.previous_drag) * state.ground_speed / (wide(data.mass_kg) * gravity));
+  auto const excess_thrust{context.available_maximum_thrust
+    ? std::max(0., *context.available_maximum_thrust - context.previous_drag)
+    : wide(context.engine.dry_thrust) + context.engine.afterburner_thrust - context.previous_drag};
+  state.climb_speed_limit = static_cast<double>(excess_thrust * state.ground_speed / (wide(data.mass_kg) * gravity));
   wrap_radians(state.heading_error);
   if(targets.down_metres > maximum_target_down) targets.down_metres = maximum_target_down;
   if(targets.down_metres < minimum_target_down) targets.down_metres = minimum_target_down;

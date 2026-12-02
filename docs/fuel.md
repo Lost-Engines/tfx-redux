@@ -16,7 +16,7 @@ All four flight modes use the same fuel capacities and engine ratings. Fuel flow
 
 Redux interpolates between those settings. Each of the four afterburner stages adds a quarter of the difference between maximum dry and full reheat. Fuel use above idle falls with TFX’s altitude correction. Cruise consumption and range are estimates from the game’s flight model.
 
-As a check, we trimmed each aircraft for level flight at 400 knots true airspeed and 6,000 metres in still air, with gear and flaps up. On internal fuel, Redux gives **2 h 25 min** for the Eurofighter, **5 h 20 min** for the F-117A and **3 h 15 min** for the F-22. With both wing tanks the Eurofighter reaches **3 h 04 min** at the same speed. These times run to fuel exhaustion and exclude takeoff, climb and reserves.
+At 400 knots true airspeed and 6,000 metres, the Eurofighter can hold level flight for **2 h 02 min** on internal fuel, the F-117A for **3 h 57 min** and the F-22 for **2 h 31 min**. With both wing tanks the Eurofighter reaches **2 h 32 min**. These are still-air estimates with the gear and flaps up, from full tanks to exhaustion. Switching off Airspeed Thrust gives **2 h 25 min**, **5 h 20 min** and **3 h 15 min** respectively, or **3 h 04 min** in the Eurofighter with tanks. The same speed requires less throttle with the original thrust model. [Cruise throttle, fuel flow and test conditions](thrust.md#cruise-and-acceleration)
 
 ## Eurofighter wing tanks
 

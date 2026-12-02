@@ -44,6 +44,7 @@ struct aerodynamic_tick_context {
   bool ejected{false};
   bool approach_reference_enabled{false};
   aerodynamic_callback callback{aerodynamic_callback::configured};
+  bool airspeed_thrust{true};
 };
 struct aerodynamic_tick_events {
   std::vector<afterburner_change> afterburner{};

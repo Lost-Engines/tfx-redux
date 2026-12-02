@@ -194,6 +194,7 @@ int main(int const argc, char const *const argv[]) try {
           .recovery_available{true},
           .approach_reference_enabled{ils != 0},
           .callback{static_cast<tfx::flight::aerodynamic_callback>(callback)},
+          .airspeed_thrust{false}, // Compare against the original speed-independent DOS engines.
         };
         auto const events{tfx::flight::advance_aerodynamic_flight(state, damage, random, wind[0], step)};
         for(auto const value : aerodynamic_snapshot(state, damage, random)) std::cout << value << ' ';

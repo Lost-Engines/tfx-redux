@@ -1480,6 +1480,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         .recovery_available{preferences.effects.recovery != 0},
         .ejected{player_disabled || ejected()},
         .approach_reference_enabled{landing.value().enabled},
+        .airspeed_thrust{!options.graphics || options.graphics->airspeed_thrust_enabled()},
       },
       .basic_controls{controls},
       .elapsed{elapsed},

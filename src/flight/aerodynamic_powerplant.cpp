@@ -42,14 +42,25 @@ afterburner_change aerodynamic_powerplant::decrease_afterburner() {
   return afterburner ? afterburner_change::decreased : afterburner_change::stopped;
 }
 
+double aerodynamic_powerplant::thrust_with_engine_health(double const healthy_thrust) const {
+  return (engine_factor.x + engine_factor.y) * healthy_thrust * half;
+}
+
 void update_aerodynamic_thrust(aerodynamic_powerplant &state, aerodynamic_powerplant_parameters const &p, aerodynamic_powerplant_context const &context) {
-  state.thrust = static_cast<double>((static_cast<calculation>(state.throttle) - idle_throttle) * p.dry_thrust * throttle_span);
-  if(p.aircraft != player_aircraft::nighthawk) state.thrust = static_cast<double>(static_cast<calculation>(state.afterburner) * p.afterburner_thrust / p.afterburner_stages + state.thrust);
+  auto const above_idle{static_cast<double>(state.throttle) - idle_throttle};
+  if(context.airspeed_ratings) {
+    auto const &ratings{*context.airspeed_ratings};
+    state.thrust = above_idle * ratings.dry * throttle_span;
+    if(p.afterburner_stages) state.thrust += state.afterburner * (ratings.maximum - ratings.dry) / p.afterburner_stages;
+  } else {
+    state.thrust = above_idle * p.dry_thrust * throttle_span;
+    if(p.aircraft != player_aircraft::nighthawk) state.thrust += static_cast<calculation>(state.afterburner) * p.afterburner_thrust / p.afterburner_stages;
+    if(state.thrust < 0) state.thrust = 0;
+    calculation const altitude{context.altitude_km / p.ceiling_km};
+    state.thrust *= 1.0 - altitude * altitude;
+  }
   if(state.thrust < 0) state.thrust = 0;
-  calculation const altitude{static_cast<calculation>(context.altitude_km) / p.ceiling_km};
-  state.thrust = static_cast<double>((1.0 - altitude * altitude) * state.thrust);
-  if(state.thrust < 0) state.thrust = 0;
-  state.thrust = static_cast<double>((static_cast<calculation>(state.engine_factor.x) + state.engine_factor.y) * state.thrust * half);
+  state.thrust = state.thrust_with_engine_health(state.thrust);
   if(p.aircraft == player_aircraft::raptor) {
     auto const left_cosine{std::cos(state.nozzle_angles.x)};
     double const left_sine{static_cast<double>(std::sin(state.nozzle_angles.x))};

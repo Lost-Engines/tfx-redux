@@ -53,6 +53,7 @@ auto main(int const argc, char const *const argv[])->int try {
   std::optional<std::filesystem::path> cd_audio_directory;
   std::optional<tfx::configuration::music_engine> music_override;
   std::optional<bool> cd_music_override;
+  std::optional<bool> airspeed_thrust_override;
   qsound_mode selected_qsound{qsound_mode::automatic};
   std::string mission_name{"miss501"};
   std::string override_environment;
@@ -96,6 +97,8 @@ auto main(int const argc, char const *const argv[])->int try {
     ("skip-intro", "Start at pilot enrolment without the opening sequence")
     ("language", boost::program_options::value<std::string>()->value_name("NAME"), "english, french, german, italian or spanish")
     ("flight-model", boost::program_options::value<std::string>()->value_name("NAME"), "arcade, simple, military-spec or realistic; overrides TFX.CFG")
+    ("enable-airspeed-thrust", "Vary engine thrust with Mach and altitude (default in Military-spec and Realistic)")
+    ("disable-airspeed-thrust", "Use the original TFX thrust calculation for this session")
     ("control", boost::program_options::value<std::string>()->value_name("NAME"), "keyboard, mouse or joystick; overrides TFX.CFG")
     ("joystick", boost::program_options::value<std::string>()->value_name("N"), "Select joystick 0..15 (default: first available); enables joystick input")
     ("music", boost::program_options::value<std::string>()->value_name("NAME"), "Synth: none, soundblaster-fm, roland-lapc, roland-scc1a or roland-sc55")
@@ -215,6 +218,8 @@ auto main(int const argc, char const *const argv[])->int try {
       cd_music_override = true;
     } else if(key == "no-cd-music") {
       cd_music_override = false;
+    } else if(key == "enable-airspeed-thrust" || key == "disable-airspeed-thrust") {
+      airspeed_thrust_override = key == "enable-airspeed-thrust";
     } else if(key == "language") {
       language = value();
       language_selected = true;
@@ -322,6 +327,7 @@ auto main(int const argc, char const *const argv[])->int try {
     graphics = {};
   }
   for(auto const &[field, value] : graphics_overrides) tfx::configuration::set_graphics_value(graphics, field, value);
+  graphics.airspeed_thrust_override = airspeed_thrust_override;
   auto preferences{tfx::configuration::load(archive_path.parent_path())};
   if(model_selected) preferences.model = model;
   if(music_override) graphics.audio.engine = *music_override;

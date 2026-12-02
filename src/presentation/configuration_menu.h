@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include "configuration/graphics.h"
 #include "configuration/settings.h"
 #include "presentation/dialogue.h"
 
@@ -83,7 +84,8 @@ enum class configuration_item {
   cancel_eject,
   confirm_eject,
   graphics,
-  cd_music
+  cd_music,
+  airspeed_thrust
 };
 struct configuration_button {
   dialogue_widget drawing;
@@ -102,12 +104,12 @@ private:
   std::string &video_name;
   bool editing_video_name{false};
   configuration_audio *audio;
-  bool graphics_enabled;
+  configuration::graphics_settings *redux;
   dialogue_form form;
   void rebuild();
 
 public:
-  configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *audio = nullptr, bool graphics_enabled = false);
+  configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *audio = nullptr, configuration::graphics_settings *redux = nullptr);
   configuration_page page() const;
   void request_quit();
   std::span<configuration_button const> widgets() const;

@@ -53,6 +53,7 @@ aerodynamic_tick_events advance_aerodynamic_flight(aerodynamic_flight &state, da
     .altitude_km{data.altitude_km},
     .seconds{seconds},
     .time_warp{context.time_warp},
+    .airspeed_ratings{context.airspeed_thrust ? std::optional{available_airspeed_thrust(aircraft.powerplant, data.mach, data.altitude_km)} : std::nullopt},
   };
   powerplant.engine_condition = {
     damage.condition(aircraft_system::left_engine),
@@ -149,6 +150,7 @@ aerodynamic_tick_events advance_aerodynamic_flight(aerodynamic_flight &state, da
     .roll_moment{state.stores.total_moment_a},
     .pitch_moment{state.stores.total_moment_b},
     .previous_drag{state.surfaces.drag},
+    .available_maximum_thrust{engine_context.airspeed_ratings ? std::optional{powerplant.thrust_with_engine_health(engine_context.airspeed_ratings->maximum)} : std::nullopt},
     .rudder_effectiveness{aircraft.rudder_effectiveness},
     .followed_aircraft{context.navigation.followed_aircraft.has_value()},
     .time_warp{context.time_warp},

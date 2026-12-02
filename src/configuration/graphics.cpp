@@ -113,10 +113,12 @@ graphics_settings parse_graphics(std::string_view text) {
       auto const key{trim(line.substr(0, equals))};
       auto const value{trim(line.substr(equals + 1))};
       if(key == "MUSIC_ENGINE") result.audio.engine = parse_music_engine(value);
-      if(key == "CD_MUSIC") {
+      if(key == "CD_MUSIC" || key == "AIRSPEED_THRUST") {
         auto const setting{lower(value)};
-        if(setting != "on" && setting != "off" && setting != "1" && setting != "0") throw std::invalid_argument{"CD_MUSIC must be ON or OFF."};
-        result.audio.cd_music = setting == "on" || setting == "1";
+        if(setting != "on" && setting != "off" && setting != "1" && setting != "0") throw std::invalid_argument{std::string(key) + " must be ON or OFF."};
+        bool const enabled{setting == "on" || setting == "1"};
+        if(key == "CD_MUSIC") result.audio.cd_music = enabled;
+        else result.airspeed_thrust = enabled;
       }
       for(unsigned int i{0}; i < names.size(); ++i) {
         if(key == names[i]) set_graphics_value(result, static_cast<graphics_field>(i), line.substr(equals + 1));
@@ -150,6 +152,7 @@ void save_graphics(std::filesystem::path const &directory, graphics_settings con
   }
   if(settings.audio.engine) text << "MUSIC_ENGINE=" << music_engine_name(*settings.audio.engine) << '\n';
   if(settings.audio.cd_music) text << "CD_MUSIC=" << (*settings.audio.cd_music ? "ON" : "OFF") << '\n';
+  text << "AIRSPEED_THRUST=" << (settings.airspeed_thrust ? "ON" : "OFF") << '\n';
   auto const destination{directory / graphics_filename};
   auto temporary{destination};
   temporary += ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());

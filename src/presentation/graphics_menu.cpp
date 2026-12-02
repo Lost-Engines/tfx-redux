@@ -179,9 +179,9 @@ void graphics_menu::click(vec2<int16_t> const &point) {
     return;
   }
   if(dialogue_contains(form, actions[0], point)) {
-    auto const audio{pending.audio};
-    pending = {};
-    pending.audio = audio;
+    configuration::graphics_settings const defaults;
+    pending.video = defaults.video;
+    pending.window_scale = defaults.window_scale;
     editing = false;
     error.clear();
     resize_window = true;

@@ -163,6 +163,7 @@ add_library(tfx_core
   src/flight/aerodynamic_surfaces.cpp
   src/flight/aerodynamic_surfaces.h
   src/flight/aerodynamic_powerplant.cpp
+  src/flight/airspeed_thrust.cpp
   src/flight/aerodynamic_powerplant.h
   src/flight/fuel.cpp
   src/flight/fuel.h
@@ -1761,6 +1762,11 @@ if(BUILD_TESTING)
   target_link_libraries(fuel_tests PRIVATE tfx_core)
   configure_first_party(fuel_tests)
   add_test(NAME flight.redux_fuel_consumption COMMAND fuel_tests)
+
+  add_executable(airspeed_thrust_tests tests/airspeed_thrust_test.cpp)
+  target_link_libraries(airspeed_thrust_tests PRIVATE tfx_core)
+  configure_first_party(airspeed_thrust_tests)
+  add_test(NAME flight.redux_airspeed_thrust COMMAND airspeed_thrust_tests)
 
   add_executable(stores_probe tests/stores_probe.cpp)
   target_link_libraries(stores_probe PRIVATE tfx_core)
