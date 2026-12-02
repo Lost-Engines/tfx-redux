@@ -6,6 +6,15 @@
 
 namespace tfx::weapons {
 
+bool active_projectile::detonate_on_aircraft(definition const &weapon, double const contact_fraction) {
+  if(hit_player_aircraft || (!weapon.player_proximity && weapon.category != cruise_missile_category)) return false;
+  auto const travel{vec3d{state.position} - vec3d{state.previous}};
+  state.position = vec3<int32_t>{vec3d{state.previous} + travel * contact_fraction};
+  hit_player_aircraft = true;
+  spent = true;
+  return true;
+}
+
 runtime::runtime(std::span<definition const> const weapons, runtime_callbacks handlers, unsigned int const capacity)
   : definitions{weapons},
     callbacks{std::move(handlers)},
@@ -222,10 +231,13 @@ void runtime::advance(simulation::timer_ticks const elapsed, math::random_state 
           int32_t const distance{callbacks.player_distance(shot)};
           auto const warning{observe_player_threat(warnings, distance, shot.target.actor && shot.target.actor->pool == actor_pool::player, context.player_ejected, random)};
           if(warning && callbacks.warning) callbacks.warning(*warning);
-          if(callbacks.trail && has_smoke_trail(shot.state.motion, callbacks.camera_controls_trails ? 0 : distance)) callbacks.trail(shot);
+          if(callbacks.trail && has_smoke_trail(shot.state.motion, callbacks.redux_visuals ? 0 : distance)) {
+            if(callbacks.redux_visuals) shot.trail_pending = true;
+            else callbacks.trail(shot);
+          }
         }
         if(tfx_effects && shot.state.position.y >= 0) {
-          if(callbacks.ground_impact) callbacks.ground_impact(shot, ground_appearance);
+          if(!callbacks.redux_visuals && callbacks.ground_impact) callbacks.ground_impact(shot, ground_appearance);
           shot.spent = true;
         }
       }
@@ -233,8 +245,17 @@ void runtime::advance(simulation::timer_ticks const elapsed, math::random_state 
     }
     if(auto const warning{finish_warning_step(warnings)}; warning && callbacks.warning) callbacks.warning(*warning);
     // Contact traversal starts afresh, so births participate even before their ordinary first motion update.
-    if(callbacks.contacts) {
-      for(auto *contact{first}; contact; contact = contact->next) callbacks.contacts(contact->value, *ticks);
+    for(auto *contact{first}; contact; contact = contact->next) {
+      auto &shot{contact->value};
+      // A missile can cross an aircraft and reach ground level in the same substep.
+      bool const reached_ground{callbacks.redux_visuals && shot.spent};
+      if(callbacks.contacts) callbacks.contacts(shot, *ticks);
+      if(reached_ground && !shot.hit_player_aircraft && callbacks.ground_impact) callbacks.ground_impact(shot, ground_appearance);
+      // Redux samples the final smoke segment only as far as the impact.
+      if(shot.trail_pending) {
+        shot.trail_pending = false;
+        callbacks.trail(shot);
+      }
     }
   }
 }

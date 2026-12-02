@@ -46,6 +46,9 @@ struct active_projectile {
   target_reference target;
   uint8_t mount;
   bool spent{false};
+  bool hit_player_aircraft{false};
+  bool trail_pending{false};
+  bool detonate_on_aircraft(definition const &weapon, double contact_fraction);
 };
 struct launch_mount {
   vec3<math::angle> angles;
@@ -65,8 +68,8 @@ struct runtime_callbacks {
   std::function<void(active_projectile const &)> trail{};
   std::function<void(active_projectile const &, int16_t &)> ground_impact{};
   std::function<void(active_projectile &, uint16_t)> contacts{};
-  // Redux lets the rendering camera select trails beyond the DOS player radius.
-  bool camera_controls_trails{false};
+  // Use the drawing camera for smoke visibility and end the visible flight path at impact.
+  bool redux_visuals{false};
 };
 
 class runtime {

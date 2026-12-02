@@ -71,7 +71,7 @@ int main() try {
       .motion_inputs{[](active_projectile const &, uint16_t){return motion_context{};}},
       .player_distance{[](active_projectile const &){return 12000;}},
       .trail{[&](active_projectile const &){++emissions;}},
-      .camera_controls_trails{camera_trails},
+      .redux_visuals{camera_trails},
     }};
     airborne.launch({
       .weapon{1},
@@ -84,6 +84,31 @@ int main() try {
     airborne.advance(1, random, true);
     require(emissions == (camera_trails ? 1u : 0u), "camera trail policy retained the DOS distance cutoff");
   }
+  // The step crosses the aircraft before it reaches the ground. Its final
+  // rendered smoke sample belongs at the burst and there is only one impact.
+  std::optional<vec3<int32_t>> endpoint;
+  unsigned int bursts{0}, final_puffs{0};
+  runtime terminal{definitions, {
+    .motion_inputs{[](active_projectile const &, uint16_t){return motion_context{};}},
+    .player_distance{[](active_projectile const &){return 5;}},
+    .trail{[&](active_projectile const &shot){
+      ++final_puffs;
+      require(endpoint && shot.hit_player_aircraft && shot.state.position == *endpoint, "smoke passed the airframe");
+    }},
+    .ground_impact{[&](active_projectile const &, int16_t &){++impacts;}},
+    .contacts{[&](active_projectile &shot, uint16_t){
+      auto const travel{shot.state.position - shot.state.previous};
+      require(shot.state.previous.y < 0 && shot.state.position.y == 0 && travel.z != 0, "terminal step must cross ground level");
+      endpoint = shot.state.previous + travel / 2;
+      if(shot.detonate_on_aircraft(definitions[1], .5)) ++bursts;
+    }},
+    .redux_visuals{true},
+  }};
+  terminal.launch({.weapon{1}, .position{0, -100, 0}, .angles{8192, 0, 0}, .speed{400}, .owner{}, .target{}});
+  terminal.advance(1, random, true);
+  require(bursts == 1 && final_puffs == 1 && impacts == 0 && terminal.projectiles().at(1)->spent, "duplicate or missing player missile impact");
+  terminal.finish_frame();
+  require(terminal.projectiles().empty(), "detonated missile survived the frame");
   runtime grounded{definitions, {
     .motion_inputs{[](active_projectile const &, uint16_t){return motion_context{};}},
     .ground_impact{[&](active_projectile const &, int16_t &){++impacts;}},

@@ -19,7 +19,7 @@ void ejection_sequence::reset() {
   state = {};
 }
 void ejection_sequence::request() {
-  state.stage = ejection_stage::requested;
+  if(!state.aircraft_impacted) state.stage = ejection_stage::requested;
 }
 escape_result ejection_sequence::escape(vec3<int32_t> const &position, vec3<math::angle> const &angles, int32_t const speed, bool const confirmed) {
   escape_result result;
@@ -71,6 +71,13 @@ escape_result ejection_sequence::escape(vec3<int32_t> const &position, vec3<math
   result.fixed_camera.emplace(std::move(camera));
   return result;
 }
+bool ejection_sequence::aircraft_airborne() const {
+  return state.stage == ejection_stage::pilot && !state.aircraft_impacted;
+}
+void ejection_sequence::impact_aircraft(vec3<int32_t> const &position_q8) {
+  state.aircraft_impacted = true;
+  state.aircraft_position_q8 = vec3<int32_t>{position_q8};
+}
 void ejection_sequence::collision(int16_t const collision) {
   state.pilot.collision = collision;
 }
@@ -90,7 +97,7 @@ bool ejection_sequence::advance_aircraft(vec3f const &position, math::attitude c
     state.pilot.aircraft_speed = speed;
     activated = true;
   }
-  if(state.stage == ejection_stage::pilot && state.pilot.phase != pilot_phase::launch) {
+  if(aircraft_airborne() && state.pilot.phase != pilot_phase::launch) {
     float constexpr normalised_word{3.0518509447574615e-05f};
     for(unsigned int axis{0}; axis != 3; ++axis) state.aircraft_position_q8[axis] = truncate(static_cast<double>(math::signed_word(static_cast<uint16_t>(state.aircraft_orientation.forward[axis]))) * normalised_word * elapsed * speed + state.aircraft_position_q8[axis]);
   }

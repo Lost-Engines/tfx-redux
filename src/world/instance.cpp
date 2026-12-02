@@ -221,14 +221,21 @@ void instance::interpret(unsigned int at, instance_context &context, instance_re
     auto const a{[&](unsigned int const index){return view.le16(args + index * 2);}};
     auto const branch{[&](unsigned int const index){return field(args + index * 2, a(index));}};
     auto const call{[&](unsigned int const address){interpret(address, context, result, budget, depth + 1, install_streams);}};
-    auto const hit{[&](bool const diagonal = false){
-      return intersects({
+    auto const bounds{[&]{
+      return collision_box{
         .minimum{math::signed_word(a(0)), math::signed_word(a(1)), math::signed_word(a(2))},
         .maximum{math::signed_word(a(3)), math::signed_word(a(4)), math::signed_word(a(5))},
-      }, context.movement, diagonal);
+      };
+    }};
+    bool diagonal_hit{false};
+    auto const hit{[&](bool const diagonal = false){
+      diagonal_hit = diagonal;
+      return intersects(bounds(), context.movement, diagonal);
     }};
     auto const collision{[&]{
       ++result.collisions;
+      double const fraction{contact_fraction(bounds(), context.movement, diagonal_hit)};
+      if(!result.first_contact || fraction < *result.first_contact) result.first_contact = fraction;
       if(context.collision_response) {
         context.collision_response(impact_damage);
         modified = true;

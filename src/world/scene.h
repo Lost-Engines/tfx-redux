@@ -118,6 +118,8 @@ public:
   void place_actor(scene_handle handle, vec3d const &position, vec3<math::angle> const &angles);
   void show_actor(scene_handle handle, bool visible);
   bool terrain_intact(unsigned int x, unsigned int z);
+  // First solid terrain or sea-level contact of an abandoned aircraft, in world units.
+  std::optional<vec3<int32_t>> terrain_impact(vec3<int32_t> const &from, vec3<int32_t> const &to);
   bool terrain_destroyed(vec3<int32_t> const &position);
   instance_result collide_terrain(vec3<int32_t> const &previous, vec3<int32_t> const &current, uint16_t damage = 0, bool player = true, std::function<void(uint16_t)> response = {});
   instance_result collide_actor(scene_handle handle, vec3<int32_t> const &previous, vec3<int32_t> const &current, uint16_t damage, std::function<void(uint16_t)> response = {}, std::function<void(int)> damage_response = {}, bool player = false);

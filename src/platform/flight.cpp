@@ -656,7 +656,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(auto const event{std::get_if<tfx::actors::air_scenery_event>(&request.data)}) scene.actor_event(*air_visuals[index], event->entry);
     }
   }};
-  auto const projectile_world_position{[](vec3<int32_t> const &position){
+  auto const world_position{[](vec3<int32_t> const &position){
     return vec3<int32_t>{position.x >> tfx::actors::position_fraction_bits, position.y >> tfx::actors::position_fraction_bits, position.z >> tfx::actors::position_fraction_bits};
   }};
   unsigned int enemy_aircraft_lost{0};
@@ -684,11 +684,11 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         .target_is_player{shot.target.actor && shot.target.actor->pool == tfx::weapons::actor_pool::player},
         .player_ejected{ejected()},
         .player_decoys{defences.ecm},
-        .player_distance{tfx::math::distance_estimate(player.integer_position, projectile_world_position(shot.state.position))},
+        .player_distance{tfx::math::distance_estimate(player.integer_position, world_position(shot.state.position))},
       };
     }},
     .player_distance{[&](tfx::weapons::active_projectile const &shot){
-      return tfx::math::distance_estimate(player.integer_position, projectile_world_position(shot.state.position));
+      return tfx::math::distance_estimate(player.integer_position, world_position(shot.state.position));
     }},
     .warning{[&](tfx::weapons::projectile_warning const &warning){
       if(sound) {
@@ -742,7 +742,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       });
     }},
     .ground_impact{[&](tfx::weapons::active_projectile const &shot, int16_t &appearance){
-      auto const position{projectile_world_position(shot.state.position)};
+      auto const position{world_position(shot.state.position)};
       auto const &weapon{tables.weapons[shot.state.weapon]};
       std::optional<tfx::world::effect_kind> sampled;
       if(weapon.impact_effects) sampled = tfx::world::select_impact_effect(impact_surface(position), shot.state.weapon == std::to_underlying(tfx::weapons::weapon_id::cannon));
@@ -757,13 +757,20 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }},
     .contacts{[&](tfx::weapons::active_projectile &shot, uint16_t const ticks){
       auto const source{weapon_visuals[shot.state.weapon][shot.state.secondary]};
-      auto const previous{projectile_world_position(shot.state.previous)};
-      auto const current{projectile_world_position(shot.state.position)};
+      auto const previous{world_position(shot.state.previous)};
+      auto const current{world_position(shot.state.position)};
       auto const response{[&](uint16_t const damage){scene.apply_actor_contact_damage(source, damage);}};
       uint16_t const damage{scene.actor_impact_damage(source)};
       bool const released{tfx::weapons::has_swept_contacts(shot.state.motion)};
       // Native player dispatch precedes the source-destroyed test and has no ejection gate.
-      if(released && !options.cheat.value().enabled && shot.owner.pool != tfx::weapons::actor_pool::player) scene.collide_actor(player_visual, previous, current, damage, response, damage_player);
+      if(released && !options.cheat.value().enabled && shot.owner.pool != tfx::weapons::actor_pool::player) {
+        auto const contact{scene.collide_actor(player_visual, previous, current, damage, response, damage_player)};
+        auto const &weapon{tables.weapons[shot.state.weapon]};
+        if(player_visual == aircraft_visual && contact.first_contact && scene.actor_destroyed(source)
+           && shot.detonate_on_aircraft(weapon, *contact.first_contact)) {
+          spawn_effect(world_position(shot.state.position), world::effect_kind::aircraft_burst);
+        }
+      }
       // Native A384F tests this before actor contacts, then still performs
       // the terrain/effect tail when one of those contacts destroys the shot.
       bool const contact_source_alive{!scene.actor_destroyed(source)};
@@ -844,7 +851,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         scene.actor_event(source, 0);
       }
     }},
-    .camera_controls_trails{true},
+    .redux_visuals{true},
   }};
   auto const emit_store{[&](tfx::weapons::release const &shot){
     // Native 0x8bd8c announces release, opens internal bays, then constructs
@@ -1548,11 +1555,21 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }
     // Native 0x70ec8 follows player physics; the SSD event switches actors here,
     // leaving the first launch update to the next flight frame.
+    auto const old_aircraft{vec3<int32_t>{ejection.value().aircraft_position_q8}};
     if(ejection.advance_aircraft(player.position, body_basis(), player.fixed_speed, elapsed)) {
       player_visual = pilot_visual;
       scene.show_actor(aircraft_visual, false);                                // The departed aircraft has its own pre-terrain submission.
+    } else if(ejection.aircraft_airborne()) {
+      auto const &position{ejection.value().aircraft_position_q8};
+      if(auto const impact{scene.terrain_impact(world_position(old_aircraft), world_position(position))}) {
+        ejection.impact_aircraft(*impact * tfx::actors::position_unit);
+        bool const water{scene.terrain_type(*impact) == 1 || (impact->y == 0 && environment.lighting.water_world)};
+        spawn_effect(*impact, water ? world::effect_kind::splash : world::effect_kind::crash);
+        sample(audio::sample_priority::normal, audio::sample_id::aircraft_explosion);
+      } else {
+        scene.place_actor(aircraft_visual, vec3d{position} / tfx::actors::position_unit, ejection.value().aircraft_orientation.angles());
+      }
     }
-    if(ejection.value().stage == tfx::flight::ejection_stage::pilot) scene.place_actor(aircraft_visual, vec3d{ejection.value().aircraft_position_q8} / tfx::actors::position_unit, ejection.value().aircraft_orientation.angles());
     // Native 0x86898 fires the held Space key after its player-physics callback, before other actors update.
     // Original nonzero checks read FLP and COM slots, despite their unrelated display names.
     fire_gun(fire);
@@ -1932,9 +1949,10 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   std::optional<double> recording_timestamp;
   auto const queue_projectiles{[&](vec3<int32_t> const &camera_anchor){
     int32_t constexpr maximum_projectile_draw_distance{10000};
-    // Native 0xa30cc walks newest first, including the final damaged frame.
+    // A visible detonation replaces the missile on its final frame.
     for(auto const &[_, shot] : projectiles.projectiles() | std::views::reverse) {
-      if(tfx::math::distance_estimate(projectile_world_position(shot->state.position), camera_anchor) >= maximum_projectile_draw_distance) continue;
+      if(shot->hit_player_aircraft) continue;
+      if(tfx::math::distance_estimate(world_position(shot->state.position), camera_anchor) >= maximum_projectile_draw_distance) continue;
       scene.queue_actor(weapon_visuals[shot->state.weapon][shot->state.secondary], vec3d{shot->state.position} / tfx::actors::position_unit, shot->state.angles, &camera_anchor, tfx::world::submission_phase::before_actors);
     }
   }};
@@ -2442,7 +2460,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       }
     }};
     auto const paint_scene{[&](tfx::render::camera const &view, vec3<int32_t> const &reference, bool const primary){
-      if(primary && ejection.value().stage == tfx::flight::ejection_stage::pilot) scene.queue_actor(aircraft_visual, vec3d{ejection.value().aircraft_position_q8} / tfx::actors::position_unit, ejection.value().aircraft_orientation.angles(), nullptr, tfx::world::submission_phase::before_sky);
+      if(primary && ejection.aircraft_airborne()) scene.queue_actor(aircraft_visual, vec3d{ejection.value().aircraft_position_q8} / tfx::actors::position_unit, ejection.value().aircraft_orientation.angles(), nullptr, tfx::world::submission_phase::before_sky);
       queue_projectiles(reference);
       scene.set_query_reference(inspect ? nullptr : &player.integer_position);
       if(!inspect) select_actor_draw_region(reference);

@@ -17,12 +17,15 @@ enum class effect_kind : uint16_t {
   cannon_hit,
   cannon_miss,
   crash,
-  fireball
+  fireball,
+  aircraft_burst
 };
-unsigned int constexpr effect_capacity{100}, effect_kind_count{10};
+unsigned int constexpr effect_capacity{100};
+unsigned int constexpr native_effect_kind_count{static_cast<unsigned int>(effect_kind::aircraft_burst)};
+unsigned int constexpr effect_kind_count{native_effect_kind_count + 1};
 using effect_slot = unsigned int;
 std::array<std::string_view, effect_kind_count> constexpr effect_definitions{
-  "hit", "miss", "splash", "boom", "clatter", "can_spsh", "can_hit", "can_miss", "crash", "fireball"
+  "hit", "miss", "splash", "boom", "clatter", "can_spsh", "can_hit", "can_miss", "crash", "fireball", "kapow"
 };
 struct effect_record {
   vec3<int16_t> position{0, 0, 0};

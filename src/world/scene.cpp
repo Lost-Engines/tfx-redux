@@ -131,7 +131,7 @@ void scene::emit_effect(scene_request const &request, vec3d const &origin, math:
   unsigned int constexpr emit_effect_opcode{79};
   if(render_paused || !effect_sink || request.opcode != emit_effect_opcode) return;
   auto const &a{request.arguments};
-  if(a.size() != 4 || a[3] >= effect_kind_count) throw std::runtime_error{"invalid authored SSD effect request"};
+  if(a.size() != 4 || a[3] >= native_effect_kind_count) throw std::runtime_error{"invalid authored SSD effect request"};
   auto const world_origin{word_position({std::floor(origin.x), std::floor(origin.y), std::floor(origin.z)})};
   effect_sink({
     .position{place_instance_point({math::signed_word(a[0]), math::signed_word(a[1]), math::signed_word(a[2])}, world_origin, heading)},
@@ -194,6 +194,53 @@ instance_result scene::collide_terrain(vec3<int32_t> const &previous, vec3<int32
     .collision_response{std::move(response)},
     .request_output{output},
   });
+}
+
+std::optional<vec3<int32_t>> scene::terrain_impact(vec3<int32_t> const &from, vec3<int32_t> const &to) {
+  vec3d const start{from};
+  vec3d const delta{vec3d{to} - start};
+  vec2<int> cell{from.x >> cell_shift, from.z >> cell_shift};
+  auto const boundary{[](int const cell_index, double const origin, double const distance){
+    if(distance == 0) return std::numeric_limits<double>::infinity();
+    double const edge{(static_cast<double>(cell_index) + (distance > 0 ? 1 : 0)) * cell_units};
+    return (edge - origin) / distance;
+  }};
+  // Test the portion inside each crossed tile. The wrapped grid and its rotation
+  // select the same scenery program used for collisions with the piloted aircraft.
+  for(double enter{0}; enter < 1;) {
+    double const cross_x{boundary(cell.x, start.x, delta.x)};
+    double const cross_z{boundary(cell.y, start.z, delta.z)};
+    double const leave{std::min({cross_x, cross_z, 1.0})};
+    if(leave > enter) {
+      auto const x{wrapped_cell(cell.x, map_width)};
+      auto const z{map_height - 1 - wrapped_cell(static_cast<int>(map_height) - 1 - cell.y, map_height)};
+      vec3d const origin{(cell.x + .5) * cell_units, 0, (cell.y + .5) * cell_units};
+      auto const inverse{static_cast<math::angle>(-terrain.tile(x, z).rotation)};
+      auto const a{start + delta * enter};
+      auto const b{start + delta * leave};
+      // Probe a copy: checking an empty airframe must not damage buildings,
+      // advance animations, or send collision events to the parachuting pilot.
+      auto tile{terrain_instance(x, z)};
+      auto const contact{tile.execute(2, {
+        .movement{word_position(math::rotate_tile(a - origin, inverse)), word_position(math::rotate_tile(b - origin, inverse))},
+        .player_query{true}, .status{terrain.lighting.status},
+      })};
+      auto first{contact.first_contact};
+      double const floor{contact.surface_present && contact.surface_height ? static_cast<double>(*contact.surface_height) : 0.0};
+      if(a.y >= floor || b.y >= floor) {
+        double const fraction{a.y >= floor ? 0.0 : (floor - a.y) / (b.y - a.y)};
+        first = std::min(first.value_or(1.0), fraction);
+      }
+      if(first) {
+        auto const point{a + (b - a) * *first};
+        return vec3<int32_t>{static_cast<int32_t>(std::lround(point.x)), static_cast<int32_t>(std::lround(std::min(point.y, floor))), static_cast<int32_t>(std::lround(point.z))};
+      }
+    }
+    if(cross_x <= leave) cell.x += delta.x > 0 ? 1 : -1;
+    if(cross_z <= leave) cell.y += delta.z > 0 ? 1 : -1;
+    enter = leave;
+  }
+  return std::nullopt;
 }
 
 instance_result scene::collide_actor(scene_handle const handle, vec3<int32_t> const &previous, vec3<int32_t> const &current, uint16_t const damage, std::function<void(uint16_t)> response, std::function<void(int)> damage_response, bool const player) {

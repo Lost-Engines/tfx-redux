@@ -5,6 +5,7 @@
 #include <numbers>
 #include <stdexcept>
 #include <string_view>
+#include "flight/ejection_sequence.h"
 #include "missions/initialisation.h"
 #include "render/point_size.h"
 #include "render/view_settings.h"
@@ -171,6 +172,84 @@ void check_shared_face_edges(tfx::resources::executable_tables const &tables) {
   }
 }
 
+void check_raptor_hit(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &environment) {
+  vec3<int32_t> const origin{500000, -1000, 500000};
+  tfx::world::scene scene{environment, assets};
+  auto const target{scene.create_actor("f_22", vec3d{origin}, {0, 0, 0}, true)};
+  auto const &weapon{tables.weapons.at(std::to_underlying(tfx::weapons::weapon_id::amraam))};
+  auto const source{scene.create_actor(weapon.fired, vec3d{origin}, {0, 0, 0})};
+  scene.show_actor(source, false);
+  auto const a{origin - vec3<int32_t>{0, 0, 80}}, b{origin + vec3<int32_t>{0, 0, 80}};
+  auto const cost{[&](uint16_t damage){scene.apply_actor_contact_damage(source, damage);}};
+  auto const offset{vec3<int32_t>{150, 0, 0}};
+  require(!scene.collide_actor(target, a + offset, b + offset, scene.actor_impact_damage(source), cost).first_contact, "near miss detonated on the player");
+  auto const hit{scene.collide_actor(target, a, b, scene.actor_impact_damage(source), cost)};
+  require(scene.actor_destroyed(source) && hit.damage_reports == std::vector<int>{40}, "AMRAAM contact changed Raptor damage");
+  require(hit.first_contact && *hit.first_contact > 0 && *hit.first_contact < .5, "burst was placed beyond the approaching side of the aircraft");
+  vec3d const burst{vec3d{a} + vec3d{b - a} * *hit.first_contact};
+  scene.set_player_rendering(target, vec3d{origin}, {0, 0, 0}, tfx::world::animation_policy::frozen);
+  auto const name{tfx::world::effect_definitions[std::to_underlying(tfx::world::effect_kind::aircraft_burst)]};
+  auto const effect{scene.create_actor(std::string{name}, burst, {0, 0, 0})};
+  scene.show_actor(effect, false);
+  tfx::render::software_renderer renderer{tables};
+  renderer.output.resize({640, 400});
+  renderer.clipping = tfx::render::raster_clip::pixels({0, 0}, {639, 399});
+  auto const view{tfx::render::scene_camera(tfx::render::inspection_camera(vec3d{a}, 0, 0), {.resolution{vec2<int>{640, 400}}})};
+  renderer.output.pixels.fill(250);
+  scene.draw(renderer, view, 1);
+  auto const reference{renderer.output.pixels};
+  scene.actor_event(effect, 0);
+  unsigned int visible_frames{0};
+  for(int frame{0}; frame < 12; ++frame) {
+    scene.advance(2);
+    renderer.output.pixels.fill(250);
+    scene.draw(renderer, view, 1, [&]{scene.queue_actor(effect, burst, {0, 0, 0});});
+    if(renderer.output.pixels != reference) ++visible_frames;
+  }
+  require(visible_frames >= 2, "retail missile burst never appeared against the aircraft");
+}
+
+void check_abandoned_aircraft(tfx::world::assets &assets, tfx::world::environment const &yugoslavia) {
+  tfx::world::scene scene{yugoslavia, assets};
+  auto const centre{[](int x, int z){return vec3<int32_t>{(2 * x + 1) * 1024, 0, (2 * z + 1) * 1024};}};
+  auto const vertical{[&](vec3<int32_t> const &at, int height){
+    auto const surface{at + vec3<int32_t>{0, height, 0}};
+    auto const above{surface - vec3<int32_t>{0, 2000, 0}};
+    require(!scene.terrain_impact(above, surface - vec3<int32_t>{0, 1, 0}), "empty aircraft hit terrain while still above it");
+    auto const hit{scene.terrain_impact(above, at + vec3<int32_t>{0, 150, 0})};
+    require(hit && *hit == surface, "empty aircraft crossed its terrain surface");
+  }};
+  auto const land{centre(100, 88)}, sea{centre(70, 70)};
+  require(scene.terrain_type(land) != 1 && scene.terrain_type(sea) == 1, "wrong Yugoslav land/sea fixtures");
+  vertical(land, 0);
+  vertical(sea, 0);
+  vertical(centre(81, 70), -350);
+  vertical(centre(85, 70), -72); // Rotated mountain tile.
+  auto const slope{centre(103, 70) - vec3<int32_t>{0, 25, 0}};
+  auto const at{scene.terrain_impact(slope - vec3<int32_t>{1600, 0, 0}, slope + vec3<int32_t>{1600, 0, 0})};
+  require(at && at->x == slope.x - 390 && at->y == slope.y, "lateral crossing skipped the hillside");
+
+  tfx::flight::ejection_sequence escape{{
+    .stage{tfx::flight::ejection_stage::pilot},
+    .pilot{.phase{tfx::flight::pilot_phase::parachute}, .position{vec3f{land - vec3<int32_t>{0, 400, 0}}}, .velocity{0, 1, 0}},
+    .aircraft_position_q8{(land - vec3<int32_t>{0, 8, 0}) * 256},
+    .aircraft_orientation{.forward{0, 32767, 0}},
+  }};
+  auto const previous{escape.value().aircraft_position_q8 / 256};
+  escape.advance_aircraft({}, {}, 512, 8);
+  auto const hit{scene.terrain_impact(previous, escape.value().aircraft_position_q8 / 256)};
+  require(escape.aircraft_airborne() && hit && *hit == land, "missed ejected airframe on descent");
+  escape.impact_aircraft(*hit * 256);
+  auto const pilot_height{escape.value().pilot.position.y};
+  escape.advance_pilot({.elapsed{8}, .ground_height{0}, .terrain_type{-1}});
+  escape.advance_aircraft({}, {}, 512, 8);
+  require(!escape.aircraft_airborne() && escape.value().aircraft_position_q8 == land * 256, "empty aircraft kept flying underground");
+  require(escape.value().pilot.position.y > pilot_height && !escape.value().pilot.ended, "aircraft impact stopped the parachuting pilot");
+  escape.reset();
+  escape.request();
+  require(escape.advance_aircraft({}, {}, 512, 1) && escape.aircraft_airborne(), "new flight retained an old aircraft impact");
+}
+
 void check_night_effects(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &night) {
   tfx::render::software_renderer renderer{tables};
   renderer.output.resize({640, 400});
@@ -233,6 +312,8 @@ int main(int argc, char const *const argv[]) try {
   tfx::world::environment const environment{game, mission.grid_name(), setup.environment};
   tfx::world::assets assets{game};
   check_shared_face_edges(tables);
+  check_raptor_hit(assets, tables, environment);
+  check_abandoned_aircraft(assets, tfx::world::environment{game, "yugoslav", "yugos_d"});
   check_valley_intercept(assets, tables, environment);
   check_nighthawk_canopy(assets, tables, environment);
   check_night_effects(assets, tables, tfx::world::environment{game, "columbia", "colum_nc"});

@@ -1,4 +1,5 @@
 #include "collision.h"
+#include <algorithm>
 #include <bit>
 
 namespace tfx::world {
@@ -76,6 +77,19 @@ vec3<int16_t> diagonal_position(vec3<int16_t> const &source) {
 }
 
 } // anonymous namespace
+
+double contact_fraction(collision_box const &box, collision_segment const &movement, bool const diagonal) {
+  auto const start{diagonal ? diagonal_position(movement.previous) : vec3<int16_t>{movement.previous}};
+  auto const end{diagonal ? diagonal_position(movement.current) : vec3<int16_t>{movement.current}};
+  double entry{0};
+  for(unsigned int axis{0}; axis < 3; ++axis) {
+    int const travel{end[axis] - start[axis]};
+    if(!travel) continue;
+    int const near_face{travel > 0 ? box.minimum[axis] : box.maximum[axis]};
+    entry = std::max(entry, static_cast<double>(near_face - start[axis]) / travel);
+  }
+  return std::min(entry, 1.0);
+}
 
 bool intersects(collision_box const &box, collision_segment const &movement, bool const diagonal) {
   /// Native 0xb7768 requires intersection in all three projections; this is deliberately not a replacement 3D slab algorithm.

@@ -35,6 +35,7 @@ struct instance_result {
   std::vector<part_draw> draws;
   std::vector<scene_request> requests;
   unsigned int collisions{0};
+  std::optional<double> first_contact{};
   bool volume_hit{false};
   bool ejection_requested{false};
   bool surface_present{false};
