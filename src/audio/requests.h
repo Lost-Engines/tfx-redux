@@ -39,6 +39,7 @@ enum class sample_id : unsigned int {
   cannon_hit = 14,
   nearby_flak = 16,
   ejection = 20,
+  u7 = 22,
   mission_complete = 41,
   unauthorised_target = 42,
   threat = 43,
@@ -49,6 +50,7 @@ enum class sample_id : unsigned int {
   engine_running = 60,
   pull_up = 61,
   recovery = 62,
+  warning = 63,
   bomb_release = 64,
   fill_up = 69,
   looks_like = 71,
@@ -58,6 +60,12 @@ enum class sample_id : unsigned int {
   afterburner = 75,
   fly_past = 76,
   engine_ignition = 77,
+};
+
+// Original 0xa381d plays FX17, U7 twice, then WARNING as a single request.
+inline std::array<unsigned int, 4> constexpr projectile_strike_sequence{
+  std::to_underlying(sample_id::aircraft_explosion), std::to_underlying(sample_id::u7),
+  std::to_underlying(sample_id::u7), std::to_underlying(sample_id::warning),
 };
 
 inline std::array<unsigned int, 2> constexpr engine_start_sequence{

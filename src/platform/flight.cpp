@@ -767,6 +767,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       // Native A384F tests this before actor contacts, then still performs
       // the terrain/effect tail when one of those contacts destroys the shot.
       bool const contact_source_alive{!scene.actor_destroyed(source)};
+      if(released && !contact_source_alive && sound) sound->sequence(audio::sample_priority::normal, audio::projectile_strike_sequence);
       if(contact_source_alive && released && shot.state.weapon != std::to_underlying(tfx::weapons::weapon_id::chaff) && shot.state.weapon != std::to_underlying(tfx::weapons::weapon_id::flare)) {
         int32_t const broad_phase{std::bit_cast<int32_t>(static_cast<uint32_t>(shot.state.speed) * ticks * 20u)};
         for(unsigned int index{0}; index != air_simulation.aircraft().size(); ++index) {
