@@ -1753,6 +1753,11 @@ if(BUILD_TESTING)
   configure_first_party(rules_tests)
   add_test(NAME missions.native_result_boundaries COMMAND rules_tests)
 
+  add_executable(training_return_tests tests/training_return_test.cpp)
+  target_link_libraries(training_return_tests PRIVATE tfx_core)
+  configure_first_party(training_return_tests)
+  add_test(NAME missions.redux_training_return COMMAND training_return_tests)
+
   add_executable(stores_tests tests/stores_test.cpp)
   target_link_libraries(stores_tests PRIVATE tfx_core)
   configure_first_party(stores_tests)

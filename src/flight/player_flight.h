@@ -55,6 +55,7 @@ struct player_flight {
   void select_model(aerodynamic_model model);
   void update_stores(loadout const &stores);
   math::attitude const &body() const;
+  bool stopped_on_ground(player_callback callback) const;
   player_flight_events advance(damage_state &damage, math::random_state &random,
     aerodynamic_wind_parameters const &wind, player_flight_context const &context);
 };

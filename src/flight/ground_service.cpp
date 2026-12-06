@@ -9,7 +9,7 @@ void ground_service::reset() {
   serviced = true;
 }
 bool ground_service::begin_frame(ground_service_context const &context) {
-  if(!context.landed || context.speed || serviced || context.resolved || context.crashed || context.disabled || context.violations) return false;
+  if(!context.stopped_on_ground || serviced || context.resolved || context.crashed || context.disabled || context.violations) return false;
   serviced = true;
   return true;
 }

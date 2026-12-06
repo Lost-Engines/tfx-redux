@@ -89,8 +89,7 @@ struct player_loss_effects {
 struct progress_context {
   mission_tick mission_time;
   std::span<target_life const> targets;
-  bool landed{false};
-  int32_t speed{0};
+  bool stopped_on_ground{false};
   bool arcade{false};
   std::optional<airspace_context> airspace{};
 };

@@ -25,8 +25,7 @@ int main(int const argc, char const *const argv[]) try {
   while(input >> reset >> landed >> speed >> resolved >> crashed >> disabled >> violations >> post_landed) {
     if(reset) service.reset();
     bool const requested{service.begin_frame({
-      .landed{landed},
-      .speed{speed},
+      .stopped_on_ground{landed && speed == 0},
       .resolved{resolved},
       .crashed{crashed},
       .disabled{disabled},

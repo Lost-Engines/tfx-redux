@@ -86,7 +86,7 @@ private:
   std::vector<statement> statements;
 
 public:
-  explicit finish_program(std::string_view source);
+  explicit finish_program(std::string_view source, std::string_view mission_name = {});
   void execute(result_state const &results, variables &campaign) const;
 };
 

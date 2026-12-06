@@ -55,8 +55,7 @@ int main(int const argc, char const *const argv[]) try {
       auto const notices{state.begin_frame({
         .mission_time{mission_time},
         .targets{targets},
-        .landed{landed != 0},
-        .speed{speed},
+        .stopped_on_ground{landed != 0 && speed == 0},
         .arcade{arcade != 0},
       })};
       state.advance_return_countdown(static_cast<uint16_t>(elapsed), arcade != 0);

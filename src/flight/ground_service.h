@@ -6,8 +6,7 @@ namespace tfx::flight {
 
 inline int32_t constexpr ground_service_reward{10000};
 struct ground_service_context {
-  bool landed;
-  int32_t speed;
+  bool stopped_on_ground;
   bool resolved;
   bool crashed;
   bool disabled;

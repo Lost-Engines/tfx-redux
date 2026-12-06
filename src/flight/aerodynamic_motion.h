@@ -5,6 +5,9 @@
 
 namespace tfx::flight {
 
+// One unit on the original integer speed readout, in metres per second.
+inline constexpr float metres_per_fixed_speed{0.47625f};
+
 struct aerodynamic_motion {
   aerodynamic_pose pose{};
   vec3d velocity_ned{0, 0, 0};

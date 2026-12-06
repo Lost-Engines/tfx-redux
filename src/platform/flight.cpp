@@ -239,7 +239,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   tfx::missions::timeline mission_time{mission_setup};
   tfx::missions::progress mission_progress{mission_setup};
   tfx::flight::ground_service ground_service;
-  tfx::missions::finish_program const mission_finish{selected.script};
+  tfx::missions::finish_program const mission_finish{selected.script, mission_name};
   auto const initial_campaign{campaign};
   bool const frontend_flight{shared_window != nullptr};
   // Presentation state selects game rules independently of window ownership
@@ -1582,11 +1582,11 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     tfx::flight::repair_systems(player_damage, elapsed);
     std::vector<tfx::missions::target_life> targets;
     for(auto const &target : mission_targets) targets.push_back(target_intact(target) ? tfx::missions::target_life::alive : tfx::missions::target_life::dead);
+    bool const stopped_on_ground{player_flight.stopped_on_ground(update.callback)};
     for(auto const &event : mission_progress.begin_frame({
       .mission_time{mission_time.elapsed()},
       .targets{targets},
-      .landed{player.landed},
-      .speed{player.fixed_speed},
+      .stopped_on_ground{stopped_on_ground},
       .arcade{arcade_rules},
       .airspace{tfx::missions::airspace_context{
         .position{player.integer_position.x, player.integer_position.z},
@@ -1609,8 +1609,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }
     // Native 71E44 runs after objective/landing checks and before other actors.
     if(ground_service.begin_frame({
-      .landed{player.landed},
-      .speed{player.fixed_speed},
+      .stopped_on_ground{stopped_on_ground},
       .resolved{mission_progress.resolved},
       .crashed{player.collision != 0},
       .disabled{player_disabled || ejected()},

@@ -1,5 +1,6 @@
 #include "player_flight.h"
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include "flight/gear_controls.h"
 #include "flight/player_frame.h"
@@ -88,6 +89,16 @@ void player_flight::select_model(aerodynamic_model const model) {
 math::attitude const &player_flight::body() const {
   if(ejection.value().stage == ejection_stage::pilot) return ejection.value().pilot.orientation;
   return simple_body ? basic.ground.body : basic.flight.orientation;
+}
+
+bool player_flight::stopped_on_ground(player_callback const callback) const {
+  if(!basic.flight.landed) return false;
+  if(callback == player_callback::military_spec || callback == player_callback::realistic) {
+    auto const &velocity{physical.response.motion.velocity_ned};
+    return std::hypot(velocity.x, velocity.y) < metres_per_fixed_speed;
+  }
+  // Basic flight and the scripted automatic landing publish their own rollout speed.
+  return basic.flight.fixed_speed == 0;
 }
 
 player_flight_events player_flight::advance(damage_state &damage, math::random_state &random,

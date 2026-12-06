@@ -39,7 +39,8 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - External stores on the Eurofighter now produce the drag shown on the arming screen. Dropping the tanks sheds their weight and drag.
 - In Realistic mode the F-22 stays on the catapult while the engines spool up. Aircraft lift off when the wings take their weight, so a normal keyboard takeoff keeps the landing gear intact.
 - Fast mouse movement at low frame rates no longer causes wildly exaggerated pitch or roll inputs.
-- Enabling wind now keeps it enabled when starting a mission or returning from rearming.
+- Wind stays enabled between sorties. You can finish a mission or rearm once you stop on the runway or carrier deck, even in a crosswind.
+- Training Hop 4 accepts either one or both enemy F-16s. Shooting down the second fighter no longer makes you repeat the hop.
 - Distant aircraft no longer appear in the wrong position in the missile-nose camera.
 - Ground-target crosses stay visible to the same edge of the HUD as their designation boxes.
 

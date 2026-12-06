@@ -11,7 +11,6 @@ double constexpr native_pi{3.14159};
 double constexpr degrees_per_radian{180.0 / native_pi}, angles_per_radian{32768.0 / native_pi};
 double constexpr metres_to_kilometres{.001}, track_motion_threshold{.001};
 double constexpr forward_angle_threshold{5};
-float constexpr fixed_speed_scale{0.4762499928474426f};
 
 int32_t truncate(calculation const value) {
   if(!std::isfinite(value) || value < std::numeric_limits<int32_t>::min() || value >= 2147483648.0) return std::numeric_limits<int32_t>::min();
@@ -46,7 +45,7 @@ void update_aerodynamic_airdata(aerodynamic_airdata &state, aerodynamic_motion &
   // Native sqrt is called with a stored double argument.
   double const speed_squared{static_cast<double>(air_velocity.length_sq())};
   state.metres_per_second = static_cast<double>(std::sqrt(static_cast<calculation>(speed_squared)));
-  state.fixed_speed = truncate(static_cast<calculation>(state.metres_per_second) / fixed_speed_scale);
+  state.fixed_speed = truncate(static_cast<calculation>(state.metres_per_second) / metres_per_fixed_speed);
   state.mach = static_cast<double>(static_cast<calculation>(state.metres_per_second) / state.atmosphere.sound_metres_per_second);
   state.simulation_seconds = static_cast<double>(static_cast<calculation>(context.seconds) + state.simulation_seconds);
   state.dynamic_pressure = static_cast<double>((static_cast<calculation>(state.metres_per_second) * state.metres_per_second) * (static_cast<calculation>(state.atmosphere.density) * .5));

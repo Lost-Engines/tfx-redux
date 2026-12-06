@@ -3,6 +3,7 @@
 #include <bit>
 #include <charconv>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include "math/native.h"
@@ -148,7 +149,7 @@ private:
   }
 
 public:
-  explicit parser(std::string_view source) {
+  parser(std::string_view source, std::string_view const mission_name) {
     /// Token boundaries retain native parentheses/hash/comma separators and standalone operators
     bool finish{false};
     while(!source.empty()) {
@@ -165,6 +166,7 @@ public:
         continue;
       }
       if(line.starts_with("END:")) break;
+      auto const first_word{words.size()};
       while(!line.empty()) {
         auto const begin{line.find_first_not_of(" \t\r\n,#()")};
         if(begin == line.npos) break;
@@ -173,6 +175,15 @@ public:
         auto const length{end == line.npos ? line.size() : end == 0 ? 1 : end};
         words.emplace_back(line.substr(0, length));
         line.remove_prefix(length);
+      }
+      // Hop 4 clears the intercept after one kill. Its retail FINISH line rejects a second F-16.
+      if(mission_name == "miss504") {
+        constexpr std::string_view single_kill_pass[]{"if", "eplanes_down", "==", "1", "return", "1"};
+        auto const tokens{std::span{words}.subspan(first_word)};
+        if(std::ranges::equal(tokens, single_kill_pass)) {
+          tokens[2] = ">";
+          tokens[3] = "0";
+        }
       }
     }
     if(!finish) throw std::runtime_error{"mission lacks a FINISH section"};
@@ -265,7 +276,7 @@ std::optional<int32_t> execute(std::vector<statement> const &statements, result_
 
 } // anonymous namespace
 
-finish_program::finish_program(std::string_view const source) : statements{parser{source}.compile()} {
+finish_program::finish_program(std::string_view const source, std::string_view const mission_name) : statements{parser{source, mission_name}.compile()} {
 }
 
 void finish_program::execute(result_state const &results, variables &campaign) const {

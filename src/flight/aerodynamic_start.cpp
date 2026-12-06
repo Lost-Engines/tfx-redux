@@ -7,7 +7,6 @@ using calculation = double;
 double constexpr normalised_word{3.051850947599719e-05}, metres_per_world_unit{2.4384};
 double constexpr gravity{9.81}, suspension_points{3}, metres_per_foot{.3048};
 double constexpr nighthawk_ground_offset{.03600000000000003}, initial_seconds{.01};
-float constexpr metres_per_fixed_speed{0.4762499928474426f};
 int constexpr feet_per_ground_step{8};
 int16_t constexpr carrier_height_limit{-10};
 

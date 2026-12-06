@@ -14,7 +14,6 @@ double constexpr feet_per_world_unit{8}, metres_per_foot{.3048}, approach_setbac
 double constexpr approach_degrees{7}, kilometres_per_metre{.001}, metres_per_kilometre{1000};
 double constexpr initial_body_speed{140}, stopped_body_speed{.5}, resumed_seconds{.05}, gravity{9.81}, suspension_points{3};
 double constexpr glide_angle{native_pi * approach_degrees * inverse_degrees};
-float constexpr metres_per_fixed_speed{0.4762499928474426f};
 int32_t constexpr cell_width{2048}, cell_centre{1024}, landing_score_change{-10000};
 
 int32_t truncate(calculation const value) {

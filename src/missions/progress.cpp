@@ -239,7 +239,7 @@ std::vector<progress_event> progress::begin_frame(progress_context const &contex
     }
   }
   // 0x71a9c: landing after completion or an orders violation awards the authored return-to-base score.
-  if(context.landed && !context.speed && (results.completed || violations)) {
+  if(context.stopped_on_ground && (results.completed || violations)) {
     return_score = add(return_score, 10000);
     set_termination(context.arcade);
   }
