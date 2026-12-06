@@ -122,6 +122,11 @@ graphics_settings parse_graphics(std::string_view text) {
       auto const value{trim(line.substr(equals + 1))};
       if(key == "MUSIC_ENGINE") result.audio.engine = parse_music_engine(value);
       if(key == "FLIGHT_CONTROL") result.flight_control = parse_flight_control(lower(value));
+      if(key == "ESCAPE_KEY") {
+        auto const binding{lower(value)};
+        if(binding != "menu" && binding != "eject") throw std::invalid_argument{"ESCAPE_KEY must be MENU or EJECT."};
+        result.escape_ejects = binding == "eject";
+      }
       if(key == "CD_MUSIC" || key == "AIRSPEED_THRUST") {
         auto const setting{lower(value)};
         if(setting != "on" && setting != "off" && setting != "1" && setting != "0") throw std::invalid_argument{std::string(key) + " must be ON or OFF."};
@@ -161,6 +166,7 @@ void save_graphics(std::filesystem::path const &directory, graphics_settings con
   }
   if(settings.audio.engine) text << "MUSIC_ENGINE=" << music_engine_name(*settings.audio.engine) << '\n';
   if(settings.flight_control) text << "FLIGHT_CONTROL=" << control_names.at(static_cast<size_t>(*settings.flight_control)) << '\n';
+  text << "ESCAPE_KEY=" << (settings.escape_ejects ? "EJECT" : "MENU") << '\n';
   if(settings.audio.cd_music) text << "CD_MUSIC=" << (*settings.audio.cd_music ? "ON" : "OFF") << '\n';
   text << "AIRSPEED_THRUST=" << (settings.airspeed_thrust ? "ON" : "OFF") << '\n';
   auto const destination{directory / graphics_filename};

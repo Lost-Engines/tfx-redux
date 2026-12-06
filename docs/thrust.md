@@ -2,7 +2,7 @@
 
 At 20,000 ft the Redux Eurofighter produces 62.6 kN at Mach 0.4 and 73.3 kN at Mach 0.8 on full dry power. Light all four stages of reheat and those figures rise to 110.3 and 143.8 kN. In the original game the same aircraft gets 109.2 kN dry or 163.8 kN in reheat at either speed.
 
-**Airspeed Thrust** is on by default. Open **Escape → Realism** to change it during a flight. Redux saves the choice as `AIRSPEED_THRUST=ON` or `OFF` in `REDUX.CFG` beside the game data. For a single launch, use `--enable-airspeed-thrust` or `--disable-airspeed-thrust`. If both appear, the last one takes effect. Selecting On or Off in the menu makes that the saved choice.
+**Airspeed Thrust** is on by default. Open **Flight menu → Realism** to change it during a flight. Redux saves the choice as `AIRSPEED_THRUST=ON` or `OFF` in `REDUX.CFG` beside the game data. For a single launch, use `--enable-airspeed-thrust` or `--disable-airspeed-thrust`. If both appear, the last one takes effect. Selecting On or Off in the menu makes that the saved choice.
 
 ## Where the curves come from
 

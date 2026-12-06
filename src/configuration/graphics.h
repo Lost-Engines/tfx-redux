@@ -24,6 +24,7 @@ struct graphics_settings {
   unsigned int window_scale{0};
   audio_preferences audio{};                                                // Shared REDUX.CFG; graphics edits preserve these choices.
   std::optional<flight::control_source> flight_control{};                    // Unset until the player chooses a device in the flight menu.
+  bool escape_ejects{false};
   bool airspeed_thrust{true};
   std::optional<bool> airspeed_thrust_override{};                            // This launch only. Only the saved choice is written to disk.
   bool airspeed_thrust_enabled() const { return airspeed_thrust_override.value_or(airspeed_thrust); }

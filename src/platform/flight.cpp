@@ -2922,7 +2922,8 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     bool const escape_key{pressed(GLFW_KEY_ESCAPE)};
     bool const control_key{down(GLFW_KEY_LEFT_CONTROL) || down(GLFW_KEY_RIGHT_CONTROL)};
     if((inspect || result_evaluated) && escape_key) break;
-    bool const ejection_key{escape_key && (control_key || ejected())};
+    bool const escape_ejects{options.graphics && options.graphics->escape_ejects};
+    bool const ejection_key{escape_key && (escape_ejects || control_key || ejected())};
     bool const quit_key{pressed(GLFW_KEY_Q)};
     bool const quit_prompt{(down(GLFW_KEY_LEFT_SHIFT) || down(GLFW_KEY_RIGHT_SHIFT)) && quit_key};
     if((inspect || result_evaluated) && quit_prompt) break;
@@ -2997,6 +2998,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         finish_information_key(information_shift);
       } else {
         action = configure_flight(window, tables, preferences, options.recording_name, options.data_directory, renderer.output, *frame_colours, sound, quit_prompt, options.graphics, ejected());
+        if(options.graphics && options.graphics->escape_ejects != escape_ejects) ejection.cancel_pending_press();
       }
       if(action == tfx::presentation::configuration_action::enrol) return flight_result::enrol;
       if(action == tfx::presentation::configuration_action::quit) break;

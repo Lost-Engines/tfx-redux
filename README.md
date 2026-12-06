@@ -27,9 +27,9 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - **Two ways to aim the Maverick.** Mark a spot through the HUD and press fire again to launch, or aim through the zoomable laser designator.
 - Missile strikes on your aircraft produce a visible explosion at the point of impact.
 - **Revised fuel consumption and tank capacity.** Each aircraft’s internal fuel load and engine consumption are based on published figures. The Eurofighter’s wing tanks carry 1,600 kg of fuel between them and weigh about 340 kg empty. [Fuel figures and sources](docs/fuel.md)
-- **Airspeed-dependent thrust.** In Military Spec and Realistic, engine thrust varies with airspeed and altitude. The F-22 can sustain Mach 1.58 without afterburner, while the F-117 tops out around Mach 0.85 in level flight. **Escape → Realism → Airspeed Thrust** switches the engine response back to the original setting. [Flight comparisons](docs/thrust.md)
+- **Airspeed-dependent thrust.** In Military Spec and Realistic, engine thrust varies with airspeed and altitude. The F-22 can sustain Mach 1.58 without afterburner, while the F-117 tops out around Mach 0.85 in level flight. **Flight menu → Realism → Airspeed Thrust** switches the engine response back to the original setting. [Flight comparisons](docs/thrust.md)
 - **Pause and compose a shot.** Change views, look around and zoom while the action is frozen, without a pause label covering the image. Flight recordings preserve the view and resolution you were playing with.
-- **More convenient controls.** Redux remembers your choice of keyboard or joystick. Escape opens the flight menu while you’re aboard and skips the descent once you’ve ejected. Switching to another application lets a long flight continue in the background.
+- **More convenient controls.** Redux remembers your choice of keyboard or joystick. Escape opens the flight menu by default, or ejects on a double press if you choose **Esc Key → Eject (2x)**. Once you’ve ejected, Escape skips the descent. Switching to another application lets a long flight continue in the background.
 - **Independent CD and synth music.** Keep the CD soundtrack for flight while choosing FM, LAPC-I, SCC-1A or SC-55 for the menus, briefings and cinematics. Switch CD music on or off from the flight menu.
 
 ## Fixes to original-game bugs
@@ -45,7 +45,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 
 ## Playing
 
-Press **Escape → Graphics** to adjust the view, or open the controls and realism menus to set up your aircraft and input device. **F1** selects the classic 2D cockpit; **F10** selects the virtual cockpit. **F2/F3/F4** look left, right and behind; **F5** gives an external view. Use **1**, **2** and **3** to cycle the cockpit displays, and **P** or **Pause** to pause.
+Open the flight menu with **backtick** (or **Escape** by default) to choose your flight controls, adjust the view in **Graphics**, or change the **Realism** settings. **F1** selects the classic 2D cockpit; **F10** selects the virtual cockpit. **F2/F3/F4** look left, right and behind; **F5** gives an external view. Use **1**, **2** and **3** to cycle the cockpit displays, and **P** or **Pause** to pause.
 
 Press **Alt+Enter** to switch between fullscreen and windowed play, or start with `--fullscreen`.
 

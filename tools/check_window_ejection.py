@@ -18,6 +18,7 @@ parser.add_argument('--build',type=Path,default=Path('build'))
 parser.add_argument('--data-dir',type=Path,required=True)
 parser.add_argument('--mission',default='830')
 parser.add_argument('--flight-model',choices=('arcade','simple','military-spec','realistic'),default='arcade')
+parser.add_argument('--original-escape',action='store_true',help='switch to double-Escape ejection in the flight menu')
 ending=parser.add_mutually_exclusive_group()
 ending.add_argument('--end-via-menu',action='store_true',help='cancel and confirm End Mission under the parachute')
 ending.add_argument('--end-with-control',action='store_true',help='hold Ctrl during the final Escape press')
@@ -37,8 +38,8 @@ with tempfile.TemporaryDirectory(prefix='tfx-x11-ejection-') as temporary:
         env['ASAN_OPTIONS']=env.get('ASAN_OPTIONS','')+':detect_leaks=0'
         for name in ('WAYLAND_DISPLAY','XDG_SESSION_TYPE','DBUS_SESSION_BUS_ADDRESS'):env.pop(name,None)
         def run(*command):return subprocess.run(command,env=env,timeout=5,check=True,capture_output=True,text=True)
-        def tap(key,settle=.4):
-            run('xdotool','keydown',key);time.sleep(.12);run('xdotool','keyup',key);time.sleep(settle)
+        def tap(key,settle=.4,hold=.12):
+            run('xdotool','keydown',key);time.sleep(hold);run('xdotool','keyup',key);time.sleep(settle)
         debugger=directory/'observe.gdb'
         debugger.write_text('''set pagination off
 set confirm off
@@ -94,6 +95,12 @@ run
                 if found.stdout.strip():window=found.stdout.splitlines()[0];break
                 time.sleep(.05)
             if window is None:raise RuntimeError('game window did not appear:\n'+output()[-5000:])
+            def await_title(title):
+                deadline=time.monotonic()+5
+                while time.monotonic()<deadline:
+                    if run('xdotool','getwindowname',window).stdout.strip()==title:return
+                    time.sleep(.05)
+                raise AssertionError('missing window '+title)
             run('xdotool','windowfocus','--sync',window);time.sleep(.5)
             if a.flight_model=='simple':
                 tap('Down');await_text('TFX_TEST_SIMPLE_DOWN')
@@ -105,19 +112,27 @@ run
                 run('xdotool','keydown','Alt_L+Left');await_text('TFX_TEST_ADVANCED_RUDDER');run('xdotool','keyup','Alt_L+Left')
                 tap('h');await_text('TFX_TEST_ADVANCED_HOOK')
                 tap('h')
-            tap('Control_L+Escape',1)
-            assert 'TFX_TEST_PILOT_LAUNCH' not in output() and 'Mission result:' not in output(),'first Ctrl+Escape must not eject or end flight'
-            tap('Control_L+Escape')
+            eject_key='Control_L+Escape'
+            if a.original_escape:
+                tap(eject_key)  # A half-complete ejection must not carry across a change of binding.
+                tap('Escape')
+                await_title('TFX Redux — Configuration')
+                click_game_pixel(env,window,244,76)
+                tap('Escape')
+                saved=(install/'REDUX.CFG').read_text().splitlines()
+                assert 'ESCAPE_KEY=EJECT' in saved and 'WINDOW_SCALE=FIT' in saved,saved
+                tap('grave')
+                await_title('TFX Redux — Configuration')
+                tap('Escape')
+                eject_key='Escape'
+            tap(eject_key,1,hold=.8)
+            assert 'Configuration' not in run('xdotool','getwindowname',window).stdout,'ejection key opened the menu'
+            assert 'TFX_TEST_PILOT_LAUNCH' not in output() and 'Mission result:' not in output(),'one held press must not eject or end flight'
+            tap(eject_key)
             await_text('TFX_TEST_PILOT_LAUNCH')
             await_text('TFX_TEST_PILOT_PARACHUTE')
             if a.pause_before_ending:tap('Pause')
             if a.end_via_menu:
-                def await_title(title):
-                    deadline=time.monotonic()+5
-                    while time.monotonic()<deadline:
-                        if run('xdotool','getwindowname',window).stdout.strip()==title:return
-                        time.sleep(.05)
-                    raise AssertionError('missing window '+title)
                 tap('grave')
                 await_title('TFX Redux — Configuration')
                 click_game_pixel(env,window,278,172)

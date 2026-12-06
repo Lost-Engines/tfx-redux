@@ -85,7 +85,8 @@ enum class configuration_item {
   confirm_eject,
   graphics,
   cd_music,
-  airspeed_thrust
+  airspeed_thrust,
+  escape_key
 };
 struct configuration_button {
   dialogue_widget drawing;

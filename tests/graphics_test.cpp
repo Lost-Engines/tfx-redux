@@ -41,6 +41,9 @@ int main() try {
   }
   state = parse_graphics("# test\r\nRESOLUTION=1001x603\r\nFOV=97.25\nDRAW_DISTANCE=INFINITE\nLOD_SCALE=0\nWINDOW_SCALE=2\nUNKNOWN=kept out\n");
   require(!state.flight_control, "old Redux preferences overrode the installation's controller");
+  require(!state.escape_ejects && !unchanged.escape_ejects, "Escape must open the menu on existing and new installations");
+  state.escape_ejects = parse_graphics("ESCAPE_KEY=eject\r\n").escape_ejects;
+  require(state.escape_ejects, "original Escape binding was not read");
   require(!state.audio.engine && !state.audio.cd_music, "old Redux graphics configuration changed music selection");
   require(state.airspeed_thrust_enabled(), "existing installations must start with airspeed thrust");
   require(!parse_graphics("AIRSPEED_THRUST=off\r\n").airspeed_thrust_enabled() && parse_graphics("AIRSPEED_THRUST=1\n").airspeed_thrust_enabled(), "airspeed thrust switch parsing");
@@ -82,6 +85,7 @@ int main() try {
   auto const &fresh{defaults.value()};
   require(fresh.video.automatic_resolution && fresh.video.draw_distance == 16 && fresh.video.lod_scale == .1 && fresh.video.field_of_view == graphics_settings{}.video.field_of_view && fresh.window_scale == 0, "Defaults did not restore all graphics choices");
   require(fresh.audio.engine == state.audio.engine && fresh.audio.cd_music == state.audio.cd_music, "graphics Defaults changed audio choices");
+  require(fresh.escape_ejects, "graphics Defaults changed the Escape binding");
   require(!fresh.airspeed_thrust && fresh.airspeed_thrust_enabled(), "graphics Defaults changed the saved or overridden flight model");
   graphics_menu limits{font, state};
   limits.click({276, 108});
@@ -109,6 +113,7 @@ int main() try {
   auto loaded{load_graphics(root)};
   require(loaded.video.field_of_view == state.video.field_of_view && loaded.video.resolution == state.video.resolution && loaded.window_scale == state.window_scale && loaded.video.draw_distance == 0, "saved choices lost precision or values");
   require(loaded.audio.engine == state.audio.engine && loaded.audio.cd_music == true, "graphics save lost independent CD/synth choices");
+  require(loaded.escape_ejects, "saved Escape binding did not survive a restart");
   require(!loaded.airspeed_thrust_enabled() && !loaded.airspeed_thrust_override, "a graphics save persisted the command-line thrust override");
   tfx::configuration::settings preferences;
   tfx::presentation::configuration_menu_assets assets{font_bytes};
@@ -120,6 +125,10 @@ int main() try {
     require(action != buttons.end() && action->enabled && action->drawing.text == (ejected ? "END MISSION" : "EJECT"), "flight menu offers the wrong action for the pilot");
   }
   tfx::presentation::configuration_menu flight_menu{preferences, assets, font, recording, nullptr, &state};
+  flight_menu.click({212, 76});  // Esc Key: Menu
+  require(!state.escape_ejects, "the Menu binding was not applied");
+  flight_menu.click({244, 76});  // Esc Key: Eject (2x)
+  require(state.escape_ejects, "the Eject binding was not applied");
   using tfx::flight::control_source;
   flight_menu.click({227, 108}); // Military-spec
   flight_menu.click({99, 60});   // Joystick
@@ -146,7 +155,9 @@ int main() try {
   require(loaded.flight_control == control_source::joystick, "Joystick selection did not survive a restart");
   flight_menu.click({202, 171}); // Back to the main flight menu
   flight_menu.click({179, 60});  // Keyboard
+  flight_menu.click({212, 76});  // Esc Key: Menu
   save_graphics(root, state);
+  require(!load_graphics(root).escape_ejects, "switching back to Menu did not replace the saved Escape binding");
   require(load_graphics(root).flight_control == control_source::keyboard, "switching back to Keyboard did not replace the saved joystick");
   std::ifstream original{root / "TFX.CFG"};
   std::string line;

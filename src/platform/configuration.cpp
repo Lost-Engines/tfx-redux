@@ -144,16 +144,18 @@ presentation::configuration_action configure_flight(window &window, resources::e
     if(mouse && !mouse_held) {
       if(auto const pointer{window.cursor_position()}) {
         auto const previous_control{graphics ? graphics->flight_control : std::nullopt};
+        bool const previous_escape_ejects{graphics && graphics->escape_ejects};
         auto const action{menu.click(*pointer)};
-        if(graphics && graphics->flight_control != previous_control) {
+        if(graphics && (graphics->flight_control != previous_control || graphics->escape_ejects != previous_escape_ejects)) {
           try {
-            // A controller click should not save any display or audio overrides from this launch.
+            // Save the clicked control without copying this launch's display or audio overrides.
             auto saved{configuration::load_graphics(directory)};
-            saved.flight_control = graphics->flight_control;
+            if(graphics->flight_control != previous_control) saved.flight_control = graphics->flight_control;
+            else saved.escape_ejects = graphics->escape_ejects;
             configuration::save_graphics(directory, saved);
           } catch(std::exception const &error) {
             graphics->flight_control = previous_control;
-            std::cerr << "Could not save flight controller: " << error.what() << '\n';
+            std::cerr << "Could not save flight controls: " << error.what() << '\n';
           }
         }
         if(quit_prompt && menu.page() != presentation::configuration_page::confirm_quit) {

@@ -18,6 +18,9 @@ ejection_state const &ejection_sequence::value() const {
 void ejection_sequence::reset() {
   state = {};
 }
+void ejection_sequence::cancel_pending_press() {
+  state.escape_presses = 0;
+}
 void ejection_sequence::request() {
   if(!state.aircraft_impacted) state.stage = ejection_stage::requested;
 }

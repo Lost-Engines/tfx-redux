@@ -129,6 +129,10 @@ void configuration_menu::rebuild() {
     std::snprintf(scale.data(), scale.size(), "%3d", integer);
     add(scale.data(), 12, 5, configuration_item::sensitivity, 2);
     add(">", 15, 5, configuration_item::sensitivity, 1);
+    if(redux) {
+      add("MENU", 24, 5, configuration_item::escape_key, 0, !redux->escape_ejects);
+      add("EJECT (2X)", 28, 5, configuration_item::escape_key, 1, redux->escape_ejects);
+    }
     for(unsigned int index{0}; index != 3; ++index) add(assets.details[index], static_cast<uint8_t>(index == 0 ? 10 : index == 1 ? 13 : 18), 7, configuration_item::detail, static_cast<uint8_t>(index), preferences.detail == index);
     std::array<simulation::flight_model, 4> constexpr models{simulation::flight_model::arcade, simulation::flight_model::simple, simulation::flight_model::realistic, simulation::flight_model::military_spec};
     for(unsigned int index{0}; index != models.size(); ++index) add(assets.models[index], static_cast<uint8_t>(index == 0 ? 10 : index == 1 ? 15 : index == 2 ? 20 : 26), 9, configuration_item::model, std::to_underlying(models[index]), preferences.model == models[index]);
@@ -207,6 +211,9 @@ configuration_action configuration_menu::select(unsigned int const index) {
     break;
   case configuration_item::cd_music:
     if(audio) audio->cd_enabled = value != 0;
+    break;
+  case configuration_item::escape_key:
+    redux->escape_ejects = value != 0;
     break;
   case configuration_item::recovery:
     preferences.effects.recovery = value;
@@ -349,6 +356,7 @@ void configuration_menu::draw(render::framebuffer &target) const {
   }};
   if(current == configuration_page::main) {
     labels(assets.main_labels);
+    if(redux) font.draw(target, {202 - font.measure("ESC KEY"), 74}, "ESC KEY", dialogue_palette_base + 15);
   } else {
     labels(assets.realism_labels);
     if(redux) font.draw(target, {78 - font.measure("AIRSPEED THRUST"), 154}, "AIRSPEED THRUST", dialogue_palette_base + 15);
