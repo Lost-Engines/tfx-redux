@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <numeric>
+#include "audio/la_synth.h"
 #include "audio/music_player.h"
 #include "audio/sc55_synth.h"
 
@@ -134,6 +136,31 @@ std::vector<float> exercise_flight(tfx::audio::music_player &player, bool const 
   return result;
 }
 
+void check_la_retrigger(std::filesystem::path const &roms) {
+  tfx::audio::la_synth synth{roms, 48000};
+  std::vector<float> block(9600 * 2); // 200 ms of stereo
+  auto const energy{[&]{return std::inner_product(block.begin(), block.end(), block.begin(), 0.0);}};
+  uint32_t constexpr note_on{0x643c91}, note_off{0x003c81}; // Middle C on LAPC-I part 1
+  synth.short_message(0x30c1); // Sustaining factory patch 48
+  synth.short_message(note_on);
+  synth.render(block);
+  synth.render(block);
+  double const held{energy()};
+  if(held == 0) throw std::runtime_error{"LAPC-I reference note was silent"};
+  synth.short_message(note_off);
+  synth.short_message(note_on);
+  for(int i{0}; i < 8; ++i) synth.render(block);
+  if(energy() < held / 10) throw std::runtime_error{"LAPC-I lost a same-key retrigger"};
+
+  synth.short_message(note_off);
+  // More expression controls than Munt's queue can hold before a render.
+  // The last note must still arrive after the old note has decayed.
+  for(int i{0}; i < 1200; ++i) synth.short_message(0x7f0bb1);
+  synth.short_message(note_on);
+  for(int i{0}; i < 16; ++i) synth.render(block);
+  if(energy() < held / 10) throw std::runtime_error{"LAPC-I lost the note after a full MIDI queue"};
+}
+
 } // namespace
 
 int main(int const argc, char const *const argv[]) try {
@@ -171,6 +198,7 @@ int main(int const argc, char const *const argv[]) try {
     exercise(player, true, true);
     exercise_flight(player, true, true);
   } else if(argc == 4) {
+    check_la_retrigger(argv[3]);
     tfx::audio::music_player player{game, launcher, argv[3], rate};
     configure(player, argc == 5 ? tfx::audio::music_mode::sound_canvas : tfx::audio::music_mode::lapc);
     exercise(player, true, true);

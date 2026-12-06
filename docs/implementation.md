@@ -1875,7 +1875,7 @@ The joined comparison retains details that isolated patch tests cannot establish
 
 The presentation interpreter now dispatches its original synthesised start/stop
 requests to the live OSL player, retaining high-index preselection and native
-volume 75. Munt receives the translated driver's MIDI and SysEx immediately;
+volume 75. Munt receives the translated driver's MIDI messages and SysEx in order;
 CM-32L ROMs are preferred, with compatible MT-32 pairs also accepted. ROMs remain
 external. No Darker conversion bank, arrangement correction or percussion
 workaround is applied. The music switch sends the original zero/restored volume
@@ -1904,6 +1904,16 @@ PCM separately: Munt's pitch jitter uses a shared random generator, so changing
 voice-processing chunks need not produce bit-identical chip output. The MIDI
 stream assembler separately covers running status, real-time interruptions,
 truncated messages and preserved complete SysEx/checksum errors.
+
+The LAPC-I adapter uses Munt's MIDI event queue. A retrigger can reach the
+LA32 while it is releasing the previous voice on the same key. Munt's render
+loop keeps the new note queued until the voice is available. Calling its
+immediate-play API once per message used to lose these notes even when the
+MIDI trace matched DOS byte for byte. With the same CM-32L 1.02 ROMs and
+the same 2,041 note-ons from the original Libya theme, immediate delivery
+started 1,397 voices and queued delivery started all 2,041. The ROM-backed
+`music_player_probe` checks the audible retrigger and a burst longer than the
+device queue. [Redux issue 17 and the reference recording](https://github.com/Lost-Engines/tfx-redux/issues/17)
 
 The original LAPC intro filename has a trailing space. Its archive hash misses;
 the native loader then falls back to the DOS loose-file path. Archive lookup now
