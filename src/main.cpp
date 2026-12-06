@@ -156,7 +156,7 @@ auto main(int const argc, char const *const argv[])->int try {
                  "Command-line graphics options override saved choices at startup.\n"
                  "\nGame files: current directory, then " << tfx::resources::default_game_directory().string() << "\n"
                  "ROMs: selected game directory, then the same default asset directory.\n"
-                 "\nFlight: hold left/right mouse or =/- for thrust.\n"
+                 "\nHold =/- for thrust. Arcade and Simple also use the mouse buttons for throttle.\n"
                  "Arcade uses mouse steering; other models use the original arrow-key controls.\n"
                  "Keypad * raises afterburner; Alt+keypad * or keypad - lowers it; / switches it off.\n"
                  "[ and ] toggle engines; G gear; H arrestor hook; W wheel brakes; B air brakes; Alt+B brake chute; Shift+B cut away.\n"
@@ -176,7 +176,9 @@ auto main(int const argc, char const *const argv[])->int try {
                  "4 saves a numbered GRAB_00.LBM screenshot in the game directory.\n"
                  "Alt+V starts/stops recording; choose its filename in configuration. WNN replay follows mission completion.\n"
                  "F1 cockpit; Shift+F1 full forward; F2/F3 look left/right; F4 rear; F5 chase.\n"
-                 "Mouse orbits external views; wheel zooms; selecting a camera again resets angle and distance.\n"
+                 "Click either button during cockpit mouselook to look straight ahead.\n"
+                 "Move the mouse to orbit external views and scroll to zoom. Select the view again to reset it,\n"
+                 "or click either button in Military Spec or Realistic, or while paused in any flight model.\n"
                  "F6 fly-past; F7 tactical; F8 fired-store camera (twice: nose view).\n"
                  "F9 target observer; F10 virtual cockpit/target tracking.\n";
 #ifndef NDEBUG

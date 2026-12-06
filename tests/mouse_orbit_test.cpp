@@ -108,6 +108,24 @@ int main() {
     close(look.apply(eye).forward, eye.forward, "head look did not recenter");
   }
   require(!mouse_look::supports(view_mode::cockpit) && !mouse_look::supports(view_mode::designator), "head look entered another control mode");
+  auto tracking{context};
+  tracking.tracking_target_q8 = context.observed_target_q8;
+  for(auto mode : {view_mode::virtual_cockpit, view_mode::look_left, view_mode::look_right, view_mode::look_far_left,
+                   view_mode::look_far_right, view_mode::rear, view_mode::centre_head, view_mode::target_tracking}) {
+    tfx::cockpit::view_control_state initial{.current{mode}, .tracking_complete{1}};
+    initial.orbit.rotate(tfx::math::rotation_axis::heading, 0x6000);
+    tfx::cockpit::view_control views{initial};
+    views.enqueue(view_mode::look_far_left, 300);
+    require(views.look_forward({.tracking_available{true}}), "head reset did not request a camera turn");
+    tfx::cockpit::view_camera motion;
+    for(int frame{0}; frame < 3; ++frame) {
+      require(views.value().current == view_mode::virtual_cockpit, "click resumed a pending head turn or padlock");
+      require(views.value().orbit.forward == tfx::math::attitude{}.forward, "click retained the old head direction");
+      motion.advance(views, tracking);
+      if(views.value().ready) views.consume();
+    }
+    require(!views.look_forward({.tracking_available{true}}), "centred free look advanced the underlying camera");
+  }
   using tfx::cockpit::cockpit_artwork;
   using tfx::flight::player_aircraft;
   tfx::cockpit::view_pose pose;

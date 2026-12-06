@@ -107,8 +107,15 @@ window::window(unsigned int const scale, vec2<int> const &size, bool const follo
   });
   window_instances.emplace(handle.get(), this);
   glfwSetKeyCallback(handle.get(), dispatch_key);
+  glfwSetMouseButtonCallback(handle.get(), [](GLFWwindow *target, int button, int action, int){
+    if(action == GLFW_PRESS && (button == GLFW_MOUSE_BUTTON_LEFT || button == GLFW_MOUSE_BUTTON_RIGHT)
+        && glfwGetInputMode(target, GLFW_CURSOR) == GLFW_CURSOR_DISABLED) window_instances.at(target)->captured_click = true;
+  });
   glfwSetWindowFocusCallback(handle.get(), [](GLFWwindow *const target, int const focused){
-    if(!focused) glfwSetInputMode(target, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+    if(!focused) {
+      window_instances.at(target)->captured_click = false;
+      glfwSetInputMode(target, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+    }
   });
 }
 
@@ -125,6 +132,9 @@ bool window::focused() const {
 }
 vec2d window::take_scroll() {
   return std::exchange(wheel_offsets.at(handle.get()), vec2d{0, 0});
+}
+bool window::take_captured_click() {
+  return std::exchange(captured_click, false);
 }
 GLFWkeyfun window::set_key_callback(GLFWkeyfun const callback) {
   return std::exchange(key_callback, callback);

@@ -105,6 +105,18 @@ void view_control::centre(view_key_context const &context) {
   queue(view_mode::centre_head);
   queue(view_mode::virtual_cockpit);
 }
+bool view_control::look_forward(view_key_context const &context) {
+  if(context.inhibited || context.crashed || context.ejected || context.landing) return false;
+  clear_queue();
+  state.tracking_complete = 0;
+  state.tracking_roll = 0;
+  math::attitude const forward{};
+  if(state.current == view_mode::virtual_cockpit && state.orbit.forward == forward.forward && state.orbit.down == forward.down) return false;
+  state.orbit = forward;
+  enqueue(view_mode::virtual_cockpit, context.speed);
+  consume();
+  return true;
+}
 view_key_events view_control::press(view_key const key, view_key_context const &context) {
   view_key_events result;
   if(context.inhibited || context.crashed || context.ejected) return result;

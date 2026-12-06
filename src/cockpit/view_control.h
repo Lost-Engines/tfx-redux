@@ -113,6 +113,8 @@ public:
   void start_impact_orbit(int32_t speed);
   void ready();
   void consume();
+  // Returns true if the underlying cockpit camera needs to turn, even while paused.
+  bool look_forward(view_key_context const &context);
   view_key_events press(view_key key, view_key_context const &context);
 };
 

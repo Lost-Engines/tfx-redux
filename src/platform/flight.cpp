@@ -2836,6 +2836,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   bool designator_mouse_active{false};
   bool orbiting{false};
   bool looking{false};
+  uint8_t camera_buttons{0};
   std::array<bool, GLFW_KEY_LAST + 1> held{false};
   // A key that closed the launch screen is not a new in-flight press.
   for(int key{GLFW_KEY_SPACE}; key <= GLFW_KEY_LAST; ++key) held[static_cast<unsigned int>(key)] = window.key_down(key);
@@ -2866,6 +2867,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     }
   }};
   window.take_scroll();
+  window.take_captured_click();
   while(window.poll()) {
     if(video.automatic_resolution && video.resolution != window.resolution()) {
       video.resolution = vec2<int>{window.resolution()};
@@ -2877,6 +2879,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     double const elapsed{std::clamp(real_elapsed, 0.0, .1)};
     previous_time = now;
     auto const wheel{window.take_scroll()};
+    bool const clicked{window.take_captured_click()};
     bool const focused{window.focused()};
     if(!focused) {
       captured = false;
@@ -3029,6 +3032,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       store_trigger = false;
       designator_mouse.reset();
       window.take_scroll();
+      window.take_captured_click();
       // The modal screen consumed its closing make-code. Do not turn a
       // still-held M/Escape into another map request or an ejection press.
       for(int key{GLFW_KEY_SPACE}; key <= GLFW_KEY_LAST; ++key) {
@@ -3132,6 +3136,21 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       captured = capture;
       mouse_started = false;
       glfwSetInputMode(host, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    }
+    uint8_t const mouse_buttons{static_cast<uint8_t>((focused && glfwGetMouseButton(host, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS ? 1 : 0)
+        | (focused && glfwGetMouseButton(host, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS ? 2 : 0))};
+    bool const click_to_centre{looking || (orbiting && (paused || (!arcade_mode && !simple_mode)))};
+    camera_buttons &= mouse_buttons;
+    if(clicked && captured && !capture_changed && click_to_centre) {
+      // Keep this click out of the throttle input if the view changes before release.
+      camera_buttons |= mouse_buttons;
+      if(looking) {
+        cockpit_look.reset();
+        if(views.look_forward(view_keys) && paused) paused_camera_update = true;
+      } else {
+        external_orbit.reset();
+      }
+      mouse_started = false;
     }
     // Capture can enqueue a cursor warp. Let the next poll consume it before
     // taking a new baseline, otherwise that warp becomes a steering command.
@@ -3636,7 +3655,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
           .roll_delta{designator_view ? int16_t{0} : input_word(roll_input)},
           .accelerate{keyboard.accelerate},
           .decelerate{keyboard.decelerate},
-          .mouse_buttons{static_cast<uint8_t>((focused && !designator_view && !looking && glfwGetMouseButton(host, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS ? 1 : 0) | (focused && !designator_view && !looking && glfwGetMouseButton(host, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS ? 2 : 0))},
+          .mouse_buttons{designator_view || click_to_centre ? uint8_t{0} : static_cast<uint8_t>(mouse_buttons & ~camera_buttons)},
         };
         pitch_input -= controls.pitch_delta;
         roll_input -= controls.roll_delta;

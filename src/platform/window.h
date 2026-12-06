@@ -23,6 +23,7 @@ private:
   std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)> handle;
   unsigned int texture{0};
   GLFWkeyfun key_callback{nullptr};
+  bool captured_click{false};
   std::array<bool, 2> fullscreen_keys{};
   vec2<int> windowed_position{0, 0};
   vec2<int> windowed_size{render::display_width, render::display_height};
@@ -49,6 +50,7 @@ public:
   // Change render sizing in place; only an explicit scale request resizes the window.
   void configure(vec2<int> const &resolution, bool automatic, std::optional<unsigned int> scale = {});
   vec2d take_scroll();
+  bool take_captured_click();
   std::optional<vec2d> cursor_coordinates() const;
   std::optional<vec2<int16_t>> cursor_position() const;
   void title(std::string const &text);

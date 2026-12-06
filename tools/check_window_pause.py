@@ -200,6 +200,23 @@ run
                 run('xdotool', 'click', '5')
                 frames(5)
                 assert picture('paused-zoom-restored') == orbited, 'reverse scrolling did not restore the paused image'
+                for button in ('1', '3'):
+                    run('xdotool', 'mousemove_relative', '--', '75', '-25')
+                    run('xdotool', 'click', '4')
+                    frames(5)
+                    assert picture('before-click-' + button) != chase, 'camera did not move before click'
+                    run('xdotool', 'mousedown', button, 'mouseup', button)
+                    frames(5)
+                    assert picture('after-click-' + button) == chase, 'click did not restore chase angle and zoom'
+                run('xdotool', 'mousedown', '1')
+                frames(3)
+                run('xdotool', 'mousemove_relative', '--', '-60', '35')
+                frames(5)
+                held_orbit = picture('orbit-while-held')
+                assert held_orbit != chase, 'holding the reset button prevented orbit'
+                run('xdotool', 'mouseup', '1')
+                frames(3)
+                assert picture('orbit-after-release') == held_orbit, 'releasing the button reset orbit a second time'
                 run('xdotool', 'click', '4')
                 frames(5)
                 tap('F5')
