@@ -23,7 +23,15 @@ int main(int const argc, char const *const argv[]) try {
   char command{0};
   while(input >> command) {
     std::vector<int64_t> values;
-    if(command == 'R') {
+    if(command == 'A') {
+      bool enemy, destroyed;
+      uint16_t flags;
+      int64_t distance;
+      int32_t enemy_radius;
+      input >> enemy >> flags >> destroyed >> distance >> enemy_radius;
+      auto const contact{tfx::actors::projectile_contact(enemy, flags, destroyed, distance, enemy_radius)};
+      values = {contact != tfx::actors::aircraft_contact::none, contact == tfx::actors::aircraft_contact::active};
+    } else if(command == 'R') {
       vec3<int32_t> previous;
       vec3<int32_t> current;
       vec3<int32_t> position;
@@ -49,7 +57,7 @@ int main(int const argc, char const *const argv[]) try {
     }
     if(check) {
       uint64_t expected{0};
-      if(!(input >> expected) || expected != digest) throw std::runtime_error{"native fixed placement or nearby region differs"};
+      if(!(input >> expected) || expected != digest) throw std::runtime_error{"native world contact differs"};
     } else {
       for(auto const val : values) std::cout << val << ' ';
       std::cout << '\n';

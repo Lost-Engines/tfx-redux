@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check native fixed-scenery loads and nearby mobile-surface regions."""
+"""Check native fixed-scenery loads, mobile-surface regions and projectile contacts with aircraft."""
 import argparse
 import json
 from pathlib import Path
@@ -9,6 +9,47 @@ import subprocess
 from unicorn import x86_const as r
 from native_reference import NativeReference
 from check_actors import dataset
+
+
+def aircraft_contacts(data):
+    image = NativeReference(data / 'TFX.DAT')
+    image.cpu.mem_map(0x300000, 4096)
+    shot, aircraft, permission = 0x300000, 0x300100, 0x300200
+    image.write(0x10f20, '<I', shot)
+    image.write(0x10f24, '<I', 0)
+    image.write(0x13476, '<H', 4)
+    image.write(0x11b28, '<h', -1)
+    image.cpu.mem_write(permission, struct.pack('<I', 1))
+    image.intercept(0xb1334, 'Supply permission to fire for the enemy kill counter.', lambda im: (im.cpu.reg_write(r.UC_X86_REG_EAX, permission), im.return_from()))
+    image.intercept(0x78274, 'End at the fatal-aircraft callback, after native credit has been decided.', lambda im: im.return_from())
+
+    def contact(im):
+        nonlocal contacted
+        contacted = True
+        im.return_from()
+
+    def model_status(im):
+        im.cpu.reg_write(r.UC_X86_REG_EAX, int(destroyed or contacted))
+        im.return_from()
+
+    image.intercept(0xb76a8, 'Supply a fatal model contact when the original dispatch admits the aircraft.', contact)
+    image.intercept(0xb6e88, 'Report the declared model state before contact and its destruction after contact.', model_status)
+    for enemy in (0, 1):
+        image.write(0x11034, '<50I', aircraft if enemy else 0, *([0] * 49))
+        image.write(0x10f6c, '<50I', 0 if enemy else aircraft, *([0] * 49))
+        counter = 0x5c24 if enemy else 0x5c28
+        for flags in (0, 128, 256, 384):
+            image.cpu.mem_write(aircraft + 66, struct.pack('<H', flags))
+            for destroyed in (0, 1):
+                for speed in (160, 640):
+                    enemy_radius = speed * 4 * 20
+                    image.cpu.mem_write(shot + 38, struct.pack('<i', speed))
+                    for distance in (0, enemy_radius, enemy_radius + 1, 25600, 25601):
+                        image.cpu.mem_write(shot + 8, struct.pack('<i', distance))
+                        image.write(counter, '<i', 0)
+                        contacted = False
+                        image.call(0x782f8 if enemy else 0x784d0)
+                        yield ['A', enemy, flags, destroyed, distance, enemy_radius], [int(contacted), image.read(counter, '<i')[0]]
 
 
 def main():
@@ -66,6 +107,8 @@ def main():
         else:position=[struct.unpack('<i',struct.pack('<I',(c+rng.randrange(-1000,1001)*256)&0xffffffff))[0] for c in centre]
         image.write(0x128c8,'<50I',0x330000,*([0]*49));image.cpu.mem_write(0x330000,bytes(49));image.cpu.mem_write(0x330000,struct.pack('<3i',*position));hit.clear();image.call(0x7c724)
         rows.append(['R',*previous,*current,*position]);expected.append([*centre,*extent,int(bool(hit))]);synthetic.append(True)
+    for row, values in aircraft_contacts(data):
+        rows.append(row);expected.append(values);synthetic.append(True)
     output=subprocess.run([str(args.build/'world_contacts_probe')],input=''.join(' '.join(map(str,row))+'\n' for row in rows),capture_output=True,text=True,check=True)
     actual=[[int(v) for v in line.split()] for line in output.stdout.splitlines()];assert len(actual)==len(expected)
     for i,(a,b) in enumerate(zip(actual,expected)):assert a==b,(i,rows[i][:3],a,b)
@@ -78,7 +121,7 @@ def main():
                 for byte in struct.pack('<I',val&0xffffffff):digest=((digest^byte)*1099511628211)&0xffffffffffffffff
             lines.append(' '.join(map(str,row+[digest]))+'\n')
         args.save_fixture.write_text(''.join(lines));subprocess.run([str(args.build/'world_contacts_probe'),str(args.save_fixture)],check=True)
-    print(len(programs),'retail programs audited:',retail_placements,'fixed placements;',placements-retail_placements,'authored placements and 8192 native nearby-surface regions/edge tests agree')
+    print(len(programs),'retail programs audited:',retail_placements,'fixed placements;',placements-retail_placements,'authored placements, 8192 mobile-surface checks and 160 aircraft contact/credit checks agree')
 
 
 if __name__=='__main__':main()

@@ -659,8 +659,6 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   auto const world_position{[](vec3<int32_t> const &position){
     return vec3<int32_t>{position.x >> tfx::actors::position_fraction_bits, position.y >> tfx::actors::position_fraction_bits, position.z >> tfx::actors::position_fraction_bits};
   }};
-  unsigned int enemy_aircraft_lost{0};
-  unsigned int allied_aircraft_lost{0};
   tfx::weapons::runtime projectiles{tables.weapons, {
     .mount_state{[&]{
       return tfx::weapons::launch_mount{
@@ -776,18 +774,19 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       bool const contact_source_alive{!scene.actor_destroyed(source)};
       if(released && !contact_source_alive && sound) sound->sequence(audio::sample_priority::normal, audio::projectile_strike_sequence);
       if(contact_source_alive && released && shot.state.weapon != std::to_underlying(tfx::weapons::weapon_id::chaff) && shot.state.weapon != std::to_underlying(tfx::weapons::weapon_id::flare)) {
-        int32_t const broad_phase{std::bit_cast<int32_t>(static_cast<uint32_t>(shot.state.speed) * ticks * 20u)};
+        int32_t const enemy_radius_q8{std::bit_cast<int32_t>(static_cast<uint32_t>(shot.state.speed) * ticks * 20u)};
         for(unsigned int index{0}; index != air_simulation.aircraft().size(); ++index) {
           auto const &actor{air_simulation.aircraft()[index]};
           if(!actor || (shot.owner.pool == tfx::weapons::actor_pool::aircraft && shot.owner.index == index)) continue;
           auto const &pose{actor->flight.pose};
-          if(pose.flags & (std::to_underlying(tfx::actors::air_flag::retired) | std::to_underlying(tfx::actors::air_flag::crashed))) continue;
-          if(horizontal_separation(shot.state.position, pose.position) > broad_phase) continue;
           auto const visual{*air_visuals[index]};
-          if(scene.actor_destroyed(visual)) continue;
+          bool const enemy_pool{index < tfx::actors::aircraft_per_side};
+          auto const contact{tfx::actors::projectile_contact(enemy_pool, pose.flags, scene.actor_destroyed(visual), horizontal_separation(shot.state.position, pose.position), enemy_radius_q8)};
+          if(contact == tfx::actors::aircraft_contact::none) continue;
           scene.collide_actor(visual, previous, current, damage, response);
-          if(scene.actor_destroyed(visual)) {
-            auto const effects{mission_progress.record_air_loss(index < tfx::actors::aircraft_per_side, scene.actor_type(visual), shot.owner.pool == tfx::weapons::actor_pool::player, engagement.authorised(permission_context()), air_simulation.random_stream())};
+          if(!scene.actor_destroyed(visual)) continue;
+          if(contact == tfx::actors::aircraft_contact::active) {
+            auto const effects{mission_progress.record_air_loss(enemy_pool, scene.actor_type(visual), shot.owner.pool == tfx::weapons::actor_pool::player, engagement.authorised(permission_context()), air_simulation.random_stream())};
             if(effects.acknowledgement_sample) {
               if(sound) {
                 sound->music_cue(audio::music_cue_id::player_aircraft_kill);
@@ -798,9 +797,8 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
               seeker.guidance.reset();
             }
             if(effects.orders_violated) radio.show(tables.orders_violation_message, true);
-            fatal_aircraft(index);
-            ++(pose.side == tfx::actors::allegiance::allied ? allied_aircraft_lost : enemy_aircraft_lost);
           }
+          fatal_aircraft(index);
         }
         auto constexpr surface_destroyed{std::to_underlying(tfx::actors::surface_flag::destroyed)};
         auto constexpr surface_retired{std::to_underlying(tfx::actors::surface_flag::retired)};
