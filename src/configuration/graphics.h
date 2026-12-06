@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include "configuration/audio.h"
+#include "flight/control_input.h"
 #include "render/view_settings.h"
 
 namespace tfx::configuration {
@@ -22,11 +23,13 @@ struct graphics_settings {
   render::view_settings video{};
   unsigned int window_scale{0};
   audio_preferences audio{};                                                // Shared REDUX.CFG; graphics edits preserve these choices.
+  std::optional<flight::control_source> flight_control{};                    // Unset until the player chooses a device in the flight menu.
   bool airspeed_thrust{true};
   std::optional<bool> airspeed_thrust_override{};                            // This launch only. Only the saved choice is written to disk.
   bool airspeed_thrust_enabled() const { return airspeed_thrust_override.value_or(airspeed_thrust); }
 };
 // Shared by the command line, saved preferences and the runtime editor.
+flight::control_source parse_flight_control(std::string_view name);
 void set_graphics_value(graphics_settings &settings, graphics_field field, std::string_view value);
 std::string graphics_value(graphics_settings const &settings, graphics_field field);
 graphics_settings parse_graphics(std::string_view text);

@@ -170,6 +170,10 @@ configuration_action configuration_menu::select(unsigned int const index) {
   switch(item) {
   case configuration_item::source:
     preferences.control = static_cast<flight::control_source>(value);
+    if(redux && preferences.model != simulation::flight_model::arcade) {
+      preferences.preferred_control = preferences.control;
+      redux->flight_control = preferences.control;
+    }
     break;
   case configuration_item::sensitivity:
     if(value != 2) {

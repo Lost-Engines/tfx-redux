@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory(prefix='tfx-x11-configuration-') as temporary:
    run('xdotool','type','--clearmodifiers','--delay','40','QUICK.REC')
    tap('Return')
    click(252,108) # Military-spec; restores startup keyboard control.
+   click(110,60) # Select joystick in the live flight menu.
    click(140,76) # Increase joystick scale by ten.
    click(136,92) # Medium detail.
    click(228,172);await_title('Realism')
@@ -74,11 +75,12 @@ with tempfile.TemporaryDirectory(prefix='tfx-x11-configuration-') as temporary:
    click(152,172);await_text('TFX_WINDOW_MILITARY')
    wanted=[b'REALISM=2,1,1,1,1,0,1',b'DETAIL=1',b'JOYSCALE=522',b'HUDCOL=111',b'CONTROL=0',b'MODEL=0',b'EXTRA=keep this']
    for line in wanted:assert line in config.read_bytes().splitlines(),(line,config.read_bytes())
+   assert 'FLIGHT_CONTROL=joystick' in (install/'REDUX.CFG').read_text().splitlines()
    assert output().count('TFX_WINDOW_TICK')>before,'simulation did not resume'
    tap('alt+v');time.sleep(.3);tap('alt+v')
    recording=(install/'QUICK.REC').read_bytes()
-   frames,size,trailer=struct.unpack_from('<HII',recording)
-   assert frames>1 and size==len(recording) and 10<=trailer<size,(frames,size,trailer)
+   signature,version,reserved,frames=struct.unpack_from('<8sIIQ',recording)
+   assert signature==b'TFXRVID\0' and version==2 and reserved==0 and frames>1,(signature,version,reserved,frames)
    assert not (install/'video.rec').exists(),'edited recording name was ignored'
    tap('grave');await_title('Configuration');click(80,172);click(188,108);await_title('Configuration');click(152,172)
    tap('Shift_L+q');await_title('Quit')

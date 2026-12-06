@@ -143,7 +143,19 @@ presentation::configuration_action configure_flight(window &window, resources::e
     bool const mouse{glfwGetMouseButton(host, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS};
     if(mouse && !mouse_held) {
       if(auto const pointer{window.cursor_position()}) {
+        auto const previous_control{graphics ? graphics->flight_control : std::nullopt};
         auto const action{menu.click(*pointer)};
+        if(graphics && graphics->flight_control != previous_control) {
+          try {
+            // A controller click should not save any display or audio overrides from this launch.
+            auto saved{configuration::load_graphics(directory)};
+            saved.flight_control = graphics->flight_control;
+            configuration::save_graphics(directory, saved);
+          } catch(std::exception const &error) {
+            graphics->flight_control = previous_control;
+            std::cerr << "Could not save flight controller: " << error.what() << '\n';
+          }
+        }
         if(quit_prompt && menu.page() != presentation::configuration_page::confirm_quit) {
           result = presentation::configuration_action::resume;
           break;

@@ -39,6 +39,7 @@ int main() try {
     require(state.video.resolution == unchanged.video.resolution && state.video.field_of_view == unchanged.video.field_of_view && state.video.lod_scale == unchanged.video.lod_scale && state.video.draw_distance == unchanged.video.draw_distance && state.window_scale == unchanged.window_scale, "rejected edit mutated settings");
   }
   state = parse_graphics("# test\r\nRESOLUTION=1001x603\r\nFOV=97.25\nDRAW_DISTANCE=INFINITE\nLOD_SCALE=0\nWINDOW_SCALE=2\nUNKNOWN=kept out\n");
+  require(!state.flight_control, "old Redux preferences overrode the installation's controller");
   require(!state.audio.engine && !state.audio.cd_music, "old Redux graphics configuration changed music selection");
   require(state.airspeed_thrust_enabled(), "existing installations must start with airspeed thrust");
   require(!parse_graphics("AIRSPEED_THRUST=off\r\n").airspeed_thrust_enabled() && parse_graphics("AIRSPEED_THRUST=1\n").airspeed_thrust_enabled(), "airspeed thrust switch parsing");
@@ -112,6 +113,15 @@ int main() try {
   tfx::presentation::configuration_menu_assets assets{font_bytes};
   std::string recording;
   tfx::presentation::configuration_menu flight_menu{preferences, assets, font, recording, nullptr, &state};
+  using tfx::flight::control_source;
+  flight_menu.click({227, 108}); // Military-spec
+  flight_menu.click({99, 60});   // Joystick
+  require(preferences.control == control_source::joystick && state.flight_control == control_source::joystick, "Joystick selection was not remembered");
+  flight_menu.click({99, 108});  // Arcade
+  flight_menu.click({147, 60});  // Mouse
+  require(preferences.control == control_source::mouse && state.flight_control == control_source::joystick, "Arcade replaced the chosen controller");
+  flight_menu.click({227, 108});
+  require(preferences.control == control_source::joystick, "leaving Arcade lost the joystick");
   flight_menu.click({202, 171});
   require(flight_menu.page() == tfx::presentation::configuration_page::realism, "could not reach the Realism menu");
   flight_menu.click({99, 155});
@@ -126,6 +136,11 @@ int main() try {
   require(loaded.video.automatic_resolution && loaded.video.lod_scale == .05, "replacement save failed");
   require(loaded.audio.engine == tfx::configuration::music_engine::sc55 && loaded.audio.cd_music == false, "CD off was not preserved independently of the selected synth");
   require(loaded.airspeed_thrust_enabled(), "Realism selection did not survive a restart");
+  require(loaded.flight_control == control_source::joystick, "Joystick selection did not survive a restart");
+  flight_menu.click({202, 171}); // Back to the main flight menu
+  flight_menu.click({179, 60});  // Keyboard
+  save_graphics(root, state);
+  require(load_graphics(root).flight_control == control_source::keyboard, "switching back to Keyboard did not replace the saved joystick");
   std::ifstream original{root / "TFX.CFG"};
   std::string line;
   std::getline(original, line);

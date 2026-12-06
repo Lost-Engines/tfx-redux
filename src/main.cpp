@@ -99,7 +99,7 @@ auto main(int const argc, char const *const argv[])->int try {
     ("flight-model", boost::program_options::value<std::string>()->value_name("NAME"), "arcade, simple, military-spec or realistic; overrides TFX.CFG")
     ("enable-airspeed-thrust", "Vary engine thrust with Mach and altitude (default in Military-spec and Realistic)")
     ("disable-airspeed-thrust", "Use the original TFX thrust calculation for this session")
-    ("control", boost::program_options::value<std::string>()->value_name("NAME"), "keyboard, mouse or joystick; overrides TFX.CFG")
+    ("control", boost::program_options::value<std::string>()->value_name("NAME"), "Use keyboard, mouse or joystick for this launch")
     ("joystick", boost::program_options::value<std::string>()->value_name("N"), "Select joystick 0..15 (default: first available); enables joystick input")
     ("music", boost::program_options::value<std::string>()->value_name("NAME"), "Synth: none, soundblaster-fm, roland-lapc, roland-scc1a or roland-sc55")
     ("cd-music", "Use CD music during flight, independently of the selected synth")
@@ -248,16 +248,7 @@ auto main(int const argc, char const *const argv[])->int try {
       if(*joystick > GLFW_JOYSTICK_LAST) throw std::runtime_error{"joystick index must be between 0 and 15"};
       control_override = tfx::flight::control_source::joystick;
     } else if(key == "control") {
-      auto const selected{value()};
-      if(selected == "keyboard") {
-        control_override = tfx::flight::control_source::keyboard;
-      } else if(selected == "mouse") {
-        control_override = tfx::flight::control_source::mouse;
-      } else if(selected == "joystick") {
-        control_override = tfx::flight::control_source::joystick;
-      } else {
-        throw std::runtime_error{"control must be keyboard, mouse or joystick"};
-      }
+      control_override = tfx::configuration::parse_flight_control(value());
     } else if(key == "flight-model") {
       model_selected = true;
       auto const selected{value()};
@@ -339,7 +330,8 @@ auto main(int const argc, char const *const argv[])->int try {
     : audio_settings.engine == tfx::configuration::music_engine::fm ? tfx::audio::music_mode::fm
     : tfx::audio::music_mode::sound_canvas};
   auto const canvas_model{audio_settings.engine == tfx::configuration::music_engine::sc55 ? tfx::audio::sound_canvas_model::sc55 : tfx::audio::sound_canvas_model::scc1a};
-  if(control_override) preferences.preferred_control = preferences.control = *control_override;
+  preferences.preferred_control = control_override.value_or(graphics.flight_control.value_or(preferences.preferred_control));
+  preferences.control = preferences.model == tfx::simulation::flight_model::arcade ? tfx::flight::control_source::mouse : preferences.preferred_control;
   if(control_override == tfx::flight::control_source::joystick && preferences.model == tfx::simulation::flight_model::arcade) throw std::runtime_error{"joystick steering requires Simple, Military-spec or Realistic flight; Arcade uses relative mouse input"};
   if(control_override == tfx::flight::control_source::mouse && preferences.model == tfx::simulation::flight_model::simple) throw std::runtime_error{"the original Simple model has no mouse steering; choose keyboard or joystick"};
   if(!language_selected && preferences.language >= 1 && preferences.language <= language_names.size()) language = language_names[preferences.language - 1];

@@ -1,4 +1,5 @@
 #include "graphics.h"
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <chrono>
@@ -9,6 +10,8 @@
 namespace tfx::configuration {
 namespace {
 std::array<std::string_view, 5> constexpr names{"RESOLUTION", "WINDOW_SCALE", "FOV", "DRAW_DISTANCE", "LOD_SCALE"};
+// Indexed by the original CONTROL device numbers.
+std::array<std::string_view, 3> constexpr control_names{"keyboard", "joystick", "mouse"};
 std::string_view trim(std::string_view text) {
   auto const begin{text.find_first_not_of(" \t\r\n")};
   if(begin == text.npos) return {};
@@ -34,6 +37,11 @@ double number(std::string_view text) {
   return result;
 }
 } // anonymous namespace
+flight::control_source parse_flight_control(std::string_view const name) {
+  auto const found{std::ranges::find(control_names, name)};
+  if(found == control_names.end()) throw std::invalid_argument{"control must be keyboard, mouse or joystick"};
+  return static_cast<flight::control_source>(found - control_names.begin());
+}
 void set_graphics_value(graphics_settings &settings, graphics_field const field, std::string_view value) {
   auto next{settings};
   value = trim(value);
@@ -113,6 +121,7 @@ graphics_settings parse_graphics(std::string_view text) {
       auto const key{trim(line.substr(0, equals))};
       auto const value{trim(line.substr(equals + 1))};
       if(key == "MUSIC_ENGINE") result.audio.engine = parse_music_engine(value);
+      if(key == "FLIGHT_CONTROL") result.flight_control = parse_flight_control(lower(value));
       if(key == "CD_MUSIC" || key == "AIRSPEED_THRUST") {
         auto const setting{lower(value)};
         if(setting != "on" && setting != "off" && setting != "1" && setting != "0") throw std::invalid_argument{std::string(key) + " must be ON or OFF."};
@@ -151,6 +160,7 @@ void save_graphics(std::filesystem::path const &directory, graphics_settings con
     text << names[i] << '=' << value << '\n';
   }
   if(settings.audio.engine) text << "MUSIC_ENGINE=" << music_engine_name(*settings.audio.engine) << '\n';
+  if(settings.flight_control) text << "FLIGHT_CONTROL=" << control_names.at(static_cast<size_t>(*settings.flight_control)) << '\n';
   if(settings.audio.cd_music) text << "CD_MUSIC=" << (*settings.audio.cd_music ? "ON" : "OFF") << '\n';
   text << "AIRSPEED_THRUST=" << (settings.airspeed_thrust ? "ON" : "OFF") << '\n';
   auto const destination{directory / graphics_filename};
