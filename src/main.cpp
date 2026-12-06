@@ -421,6 +421,7 @@ auto main(int const argc, char const *const argv[])->int try {
     if(preferences.sound_effects || music || cd) {
       try {
         sound = std::make_unique<tfx::audio::runtime>(tables.samples, game, tfx::platform::audio_output::sample_rate, effects_device, std::move(music), gravis, std::move(cd), music_mode, audio_settings.engine != tfx::configuration::music_engine::none || audio_settings.cd_music, std::move(spatial), audio_settings.cd_music);
+        sound->set_volumes(graphics.audio.sound_volume, graphics.audio.music_volume);
         output = std::make_unique<tfx::platform::audio_output>([](void *const user, std::span<float> const pcm) noexcept {
           static_cast<tfx::audio::runtime*>(user)->render(pcm);
         }, sound.get());

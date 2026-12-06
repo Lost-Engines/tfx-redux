@@ -171,7 +171,7 @@ void gus_samples::submit(sample_priority const priority, std::span<unsigned int 
     s.next(request->voice);
   }
 }
-void gus_samples::render(std::span<float> const stereo) {
+void gus_samples::render(std::span<float> const stereo, float const gain) {
   if(stereo.size() % 2) throw std::invalid_argument{"PCM output needs complete stereo frames"};
   auto &s{*state};
   std::lock_guard lock{s.mutex};
@@ -186,8 +186,8 @@ void gus_samples::render(std::span<float> const stereo) {
       s.phase -= s.output_rate;
       s.held = s.sample();
     }
-    stereo[frame * 2] += s.held[0] / 32768.0f;
-    stereo[frame * 2 + 1] += s.held[1] / 32768.0f;
+    stereo[frame * 2] += s.held[0] / 32768.0f * gain;
+    stereo[frame * 2 + 1] += s.held[1] / 32768.0f * gain;
     s.phase += implementation::chip_rate;
   }
 }

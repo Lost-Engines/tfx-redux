@@ -121,6 +121,11 @@ graphics_settings parse_graphics(std::string_view text) {
       auto const key{trim(line.substr(0, equals))};
       auto const value{trim(line.substr(equals + 1))};
       if(key == "MUSIC_ENGINE") result.audio.engine = parse_music_engine(value);
+      if(key == "SOUND_VOLUME" || key == "MUSIC_VOLUME") {
+        auto const level{integer(value)};
+        if(level > 100) throw std::invalid_argument{std::string(key) + " must be between 0 and 100."};
+        (key == "SOUND_VOLUME" ? result.audio.sound_volume : result.audio.music_volume) = static_cast<int>(level);
+      }
       if(key == "FLIGHT_CONTROL") result.flight_control = parse_flight_control(lower(value));
       if(key == "ESCAPE_KEY") {
         auto const binding{lower(value)};
@@ -165,6 +170,8 @@ void save_graphics(std::filesystem::path const &directory, graphics_settings con
     text << names[i] << '=' << value << '\n';
   }
   if(settings.audio.engine) text << "MUSIC_ENGINE=" << music_engine_name(*settings.audio.engine) << '\n';
+  text << "SOUND_VOLUME=" << settings.audio.sound_volume << '\n';
+  text << "MUSIC_VOLUME=" << settings.audio.music_volume << '\n';
   if(settings.flight_control) text << "FLIGHT_CONTROL=" << control_names.at(static_cast<size_t>(*settings.flight_control)) << '\n';
   text << "ESCAPE_KEY=" << (settings.escape_ejects ? "EJECT" : "MENU") << '\n';
   if(settings.audio.cd_music) text << "CD_MUSIC=" << (*settings.audio.cd_music ? "ON" : "OFF") << '\n';

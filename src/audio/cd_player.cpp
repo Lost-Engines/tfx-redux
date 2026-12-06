@@ -179,7 +179,7 @@ public:
     std::lock_guard lock{mutex};
     return !ended || ma_pcm_rb_available_read(&ring) != 0;
   }
-  void render(std::span<float> stereo) {
+  void render(std::span<float> stereo, float const gain) {
     {
       std::lock_guard lock{mutex};
       unsigned int at{0};
@@ -189,7 +189,7 @@ public:
         ma_pcm_rb_acquire_read(&ring, &frames, &source);
         if(!frames) break;
         auto const *pcm{static_cast<float const *>(source)};
-        for(unsigned int i{0}; i != frames * channels; ++i) stereo[at * channels + i] += pcm[i];
+        for(unsigned int i{0}; i != frames * channels; ++i) stereo[at * channels + i] += pcm[i] * gain;
         ma_pcm_rb_commit_read(&ring, frames);
         at += frames;
       }
@@ -270,10 +270,10 @@ bool cd_player::playing() const {
   std::lock_guard lock{state->mutex};
   return state->active && state->active->playing();
 }
-void cd_player::render(std::span<float> stereo) {
+void cd_player::render(std::span<float> stereo, float const gain) {
   if(stereo.size() % channels) throw std::invalid_argument{"CD output requires complete stereo frames"};
   std::lock_guard lock{state->mutex};
-  if(state->active) state->active->render(stereo);
+  if(state->active) state->active->render(stereo, gain);
 }
 
 } // namespace tfx::audio

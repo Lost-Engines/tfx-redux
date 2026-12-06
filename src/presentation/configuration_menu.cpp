@@ -4,8 +4,13 @@
 #include <cstdio>
 #include <limits>
 #include <utility>
+#include "presentation/drawing.h"
 
 namespace tfx::presentation {
+namespace {
+int constexpr slider_left{112}, slider_right{224};
+std::array<int, 2> constexpr slider_rows{78, 102};
+}
 
 configuration_menu_assets::configuration_menu_assets(std::span<uint8_t const> const executable) {
   resources::binary_view const source{executable};
@@ -87,6 +92,12 @@ void configuration_menu::rebuild() {
       .enabled{enabled},
     });
   }};
+  if(current == configuration_page::volume) {
+    form = {.position{4, 4}, .size{30, 14}, .border{dialogue_border::raised}};
+    add("DONE", 11, 10, configuration_item::back);
+    buttons.back().drawing.size.x = 6;
+    return;
+  }
   if(current == configuration_page::confirm_eject) {
     form = {
       .position{11, 9},
@@ -166,6 +177,7 @@ void configuration_menu::rebuild() {
   add(assets.resume, 13, 17, configuration_item::resume);
   add(current == configuration_page::main ? assets.realism_title : assets.main_title, pilot_ejected ? 22 : 23, 17, configuration_item::change_page);
   if(redux) add("GRAPHICS", 29, 0, configuration_item::graphics);
+  if(redux && current == configuration_page::main) add("VOLUME", 2, 0, configuration_item::volume);
 }
 configuration_action configuration_menu::select(unsigned int const index) {
   if(index >= buttons.size()) return configuration_action::none;
@@ -173,6 +185,14 @@ configuration_action configuration_menu::select(unsigned int const index) {
   uint8_t const value{buttons[index].value};
   if(!buttons[index].enabled) return configuration_action::none;
   switch(item) {
+  case configuration_item::volume:
+    current = configuration_page::volume;
+    volume_row = 0;
+    dragging_volume = false;
+    break;
+  case configuration_item::back:
+    current = configuration_page::main;
+    break;
   case configuration_item::source:
     preferences.control = static_cast<flight::control_source>(value);
     if(redux && preferences.model != simulation::flight_model::arcade) {
@@ -272,6 +292,17 @@ configuration_action configuration_menu::select(unsigned int const index) {
   return configuration_action::none;
 }
 configuration_action configuration_menu::click(vec2<int16_t> const &position) {
+  dragging_volume = false;
+  if(current == configuration_page::volume) {
+    for(unsigned int row{0}; row < slider_rows.size(); ++row) {
+      if(std::abs(position.y - slider_rows[row]) <= 6 && position.x >= slider_left - 3 && position.x <= slider_right + 3) {
+        volume_row = row;
+        dragging_volume = true;
+        drag_volume(position);
+        return configuration_action::none;
+      }
+    }
+  }
   dialogue_widget const recording_field{
     .position{18, 13},
     .size{10, 1},
@@ -283,10 +314,28 @@ configuration_action configuration_menu::click(vec2<int16_t> const &position) {
   }
   return configuration_action::none;
 }
+void configuration_menu::drag_volume(vec2<int16_t> const &position) {
+  if(current != configuration_page::volume || !dragging_volume) return;
+  int const x{std::clamp<int>(position.x, slider_left, slider_right) - slider_left};
+  int constexpr width{slider_right - slider_left};
+  (volume_row ? redux->audio.music_volume : redux->audio.sound_volume) = (x * 100 + width / 2) / width;
+}
 bool configuration_menu::entering_recording_name() const {
   return editing_video_name;
 }
 void configuration_menu::press(uint8_t const scan, bool const shift) {
+  if(current == configuration_page::volume) {
+    int &level{volume_row ? redux->audio.music_volume : redux->audio.sound_volume};
+    switch(scan) {
+    case 0x01: case 0x1c: current = configuration_page::main; rebuild(); break;
+    case 0x0f: case 0x48: case 0x50: volume_row = 1 - volume_row; break;
+    case 0x4b: level = std::max(0, level - 5); break;
+    case 0x4d: level = std::min(100, level + 5); break;
+    case 0x47: level = 0; break;
+    case 0x4f: level = 100; break;
+    }
+    return;
+  }
   if(!editing_video_name) return;
   if(scan == 0x1c) {
     editing_video_name = false;
@@ -307,6 +356,21 @@ void configuration_menu::press(uint8_t const scan, bool const shift) {
 void configuration_menu::draw(render::framebuffer &target) const {
   draw_dialogue_form(target, form);
   for(auto const &button : buttons) if(button.item != configuration_item::cd_music) draw_dialogue_widget(target, font, form, button.drawing);
+  if(current == configuration_page::volume) {
+    font.draw(target, {160 - font.measure("VOLUME") / 2, 51}, "VOLUME", dialogue_palette_base + 15);
+    for(unsigned int row{0}; row < slider_rows.size(); ++row) {
+      int const y{slider_rows[row]};
+      int const level{row ? redux->audio.music_volume : redux->audio.sound_volume};
+      auto const label{row ? "MUSIC" : "SOUND"};
+      font.draw(target, {99 - font.measure(label), y - 2}, label, dialogue_palette_base + (row == volume_row ? 15 : 12));
+      font.draw(target, {235, y - 2}, std::to_string(level) + "%", dialogue_palette_base + 15);
+      draw_line(target, {slider_left, y}, {slider_right, y}, dialogue_palette_base + 4);
+      draw_line(target, {slider_left, y + 1}, {slider_right, y + 1}, dialogue_palette_base + 13);
+      int const thumb{slider_left + ((slider_right - slider_left) * level + 50) / 100};
+      for(int x{-2}; x <= 2; ++x) draw_line(target, {thumb + x, y - 4}, {thumb + x, y + 4}, dialogue_palette_base + (x == -2 ? 15 : x == 2 ? 5 : 11));
+    }
+    return;
+  }
   if(current == configuration_page::confirm_eject) {
     int const centre{(form.position.x + 1) * dialogue_cell_pixels + form.size.x * 4};
     if(pilot_ejected) {

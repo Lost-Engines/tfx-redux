@@ -22,7 +22,7 @@ public:
   bool play(unsigned int track);
   void stop();
   bool playing() const;
-  void render(std::span<float> stereo);
+  void render(std::span<float> stereo, float gain = 1.0f);
 };
 
 } // namespace tfx::audio

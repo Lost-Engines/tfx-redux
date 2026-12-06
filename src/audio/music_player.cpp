@@ -42,6 +42,7 @@ void music_player::stop_locked() {
 void music_player::replace_locked(uint8_t const index) {
   stop_locked();
   auto const files{catalogue.files(device->driver().device_type())};
+  effects_output = device->driver().device_type() == osl_device::fm && index == 21;
   if(index >= files.size()) return;                                            // Native missing filename/resource result.
   if(game.contains(files[index])) resource = sequencer.load(game.read(files[index]));
 }
@@ -91,6 +92,7 @@ void music_player::begin_flight(flight_audio_state const &state) {
     // music enable. Individual A6068 callers start orders in this bank.
     replace_locked(17);
     effect_bank = true;
+    effects_output = true;
     control.last_cue = 0;
     return;
   }
@@ -187,7 +189,7 @@ bool music_player::is_enabled() const {
   std::lock_guard lock{mutex};
   return enabled;
 }
-void music_player::render(std::span<float> const stereo) {
+void music_player::render(std::span<float> const stereo, float const music_gain, float const sound_gain) {
   if(stereo.size() % 2) throw std::invalid_argument{"music output requires complete stereo frames"};
   std::lock_guard lock{mutex};
   unsigned int frames{0};
@@ -201,6 +203,8 @@ void music_player::render(std::span<float> const stereo) {
     clock.advance(count);
     frames += count;
   }
+  float const gain{effects_output ? sound_gain : music_gain};
+  if(gain != 1.0f) for(float &sample : stereo) sample *= gain;
 }
 
 } // namespace tfx::audio

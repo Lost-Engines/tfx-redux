@@ -17,6 +17,8 @@ struct audio_preferences {
   // Unset entries inherit the original installation's MUSIC choice.
   std::optional<music_engine> engine{};
   std::optional<bool> cd_music{};
+  int sound_volume{100};
+  int music_volume{100};
 };
 struct audio_settings {
   music_engine engine{music_engine::none};

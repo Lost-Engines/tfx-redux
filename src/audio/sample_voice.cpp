@@ -39,7 +39,7 @@ void sample_voice::submit(sample_priority const priority, std::span<unsigned int
   }
 }
 
-void sample_voice::render(std::span<float> const stereo) {
+void sample_voice::render(std::span<float> const stereo, float const gain) {
   if(stereo.size() % 2) throw std::invalid_argument{"PCM output needs complete stereo frames"};
   std::lock_guard lock{mutex};
   for(unsigned int frame{0}; frame != stereo.size() / 2; ++frame) {
@@ -54,11 +54,11 @@ void sample_voice::render(std::span<float> const stereo) {
         held = spatial->process(bank.pcm(queue[item])[offset]);
         latch_pending = false;
       }
-      stereo[frame * 2] += held.left;
-      stereo[frame * 2 + 1] += held.right;
+      stereo[frame * 2] += held.left * gain;
+      stereo[frame * 2 + 1] += held.right * gain;
     } else {
       auto const sample{bank.pcm(queue[item])[offset]};
-      float const amplitude{(static_cast<int>(sample) - 128) / 128.0f};
+      float const amplitude{(static_cast<int>(sample) - 128) / 128.0f * gain};
       stereo[frame * 2] += amplitude;
       stereo[frame * 2 + 1] += amplitude;
     }

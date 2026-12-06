@@ -31,6 +31,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - **Pause and compose a shot.** Change views, look around and zoom while the action is frozen, without a pause label covering the image. Flight recordings preserve the view and resolution you were playing with.
 - **More convenient controls.** Redux remembers your choice of keyboard or joystick. Escape opens the flight menu by default, or ejects on a double press if you choose **Esc Key → Eject (2x)**. Once you’ve ejected, Escape skips the descent. Switching to another application lets a long flight continue in the background.
 - **Independent CD and synth music.** Keep the CD soundtrack for flight while choosing FM, LAPC-I, SCC-1A or SC-55 for the menus, briefings and cinematics. Switch CD music on or off from the flight menu.
+- Adjust sound effects and music independently under **Flight menu → Volume**. Both levels are saved for your next flight.
 
 ## Fixes to original-game bugs
 

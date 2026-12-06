@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <initializer_list>
 #include <variant>
 #include "audio/cd_player.h"
@@ -17,6 +18,7 @@ private:
   bool const available;
   bool const sampled;
   bool enabled;
+  std::atomic<float> sound_gain{1.0f}, music_gain{1.0f};
   std::unique_ptr<music_player> music;
   std::unique_ptr<cd_player> cd;
   bool music_on;
@@ -41,6 +43,7 @@ public:
   bool music_available() const;
   bool music_enabled() const;
   void enable_music(bool enabled);
+  void set_volumes(int sound_percent, int music_percent);
   bool cd_music_available() const;
   bool cd_music_enabled() const;
   void enable_cd_music(bool enabled);

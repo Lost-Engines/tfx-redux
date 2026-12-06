@@ -32,7 +32,7 @@ public:
   void submit(sample_priority priority, std::span<unsigned int const> sequence);
   // Preserve DMA holds and fractional boundaries across callbacks. Optional
   // QSound processes each DAC transition, with bounded silence-tail drainage.
-  void render(std::span<float> stereo);
+  void render(std::span<float> stereo, float gain = 1.0f);
   sample_scheduler_state state();
 };
 

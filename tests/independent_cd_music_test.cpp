@@ -113,6 +113,8 @@ int main() try {
   write(root / "disc.bin", pcm);
   auto const cue{root / "disc.cue"};
   {std::ofstream file{cue};file << "FILE \"disc.bin\" BINARY\n TRACK 05 AUDIO\n INDEX 01 00:00:00\n";}
+  std::filesystem::create_directories(root / "samples");
+  write(root / "samples" / "voice.sam", tfx::resources::bytes(1024, 192));
   tfx::resources::archive const game{root / "DID.DAT"};
   std::array<tfx::audio::music_mode, 3> constexpr modes{tfx::audio::music_mode::fm, tfx::audio::music_mode::lapc, tfx::audio::music_mode::sound_canvas};
   for(unsigned int d{0}; d != types.size(); ++d) {
@@ -127,6 +129,10 @@ int main() try {
     sound.select_music(0);
     sound.render(buffer);
     require(synth->callbacks.active && !cd->playing(), "front end did not use the synth");
+    sound.set_volumes(0, 50);
+    sound.render(buffer);
+    require(buffer[0] == .03125f && buffer[1] == .03125f, "intro did not use music volume");
+    sound.set_volumes(100, 100);
     auto const intro_note{synth->callbacks.last_note};
     sound.select_music(12);
     sound.begin_flight({});
@@ -170,7 +176,8 @@ int main() try {
   {
     auto disc{std::make_unique<tfx::audio::cd_player>(cue, 44100)};
     auto *const cd{disc.get()};
-    tfx::audio::runtime sound{{}, game, 44100, tfx::audio::sound_device::none, {}, {}, std::move(disc), tfx::audio::music_mode::none, true, {}, false};
+    std::array const samples{tfx::audio::sample_definition{"voice", 11025, 0, {}}};
+    tfx::audio::runtime sound{samples, game, 44100, tfx::audio::sound_device::sound_blaster, {}, {}, std::move(disc), tfx::audio::music_mode::none, true, {}, false};
     sound.select_music(12);
     sound.begin_flight({});
     require(!cd->playing(), "CD-only playback ignored its disabled preference");
@@ -178,6 +185,13 @@ int main() try {
     std::array<float, 2> buffer{};
     sound.render(buffer);
     require(cd->playing() && buffer[0] == .25f, "CD-only playback lost the campaign track without a synth");
+    sound.sample(tfx::audio::sample_priority::normal, 0);
+    sound.set_volumes(50, 0);
+    sound.render(buffer);
+    require(buffer[0] == .25f && buffer[1] == .25f, "sound level did not scale the sampled voice independently");
+    sound.set_volumes(0, 50);
+    sound.render(buffer);
+    require(buffer[0] == .125f && buffer[1] == -.0625f, "muting the sampled voice changed the CD level");
   }
   {
     auto output{std::make_unique<device>(tfx::audio::osl_device::lapc)};
@@ -194,6 +208,12 @@ int main() try {
     std::array<float, 8820> buffer{};
     sound.render(buffer);
     require(cd->playing() && synth->callbacks.active, "CD playback disabled LAPC effects");
+    sound.set_volumes(50, 0);
+    sound.render(buffer);
+    require(buffer[0] == .03125f && buffer[1] == .03125f && cd->playing(), "muting CD music also muted LAPC effects or stopped playback");
+    sound.set_volumes(0, 50);
+    sound.render(buffer);
+    require(buffer[0] == .125f && buffer[1] == -.0625f, "muting LAPC effects affected CD music");
   }
   std::cout << "Independent CD/synth routing, legacy defaults, theme restoration, mute, CD-only playback and LAPC effects passed\n";
   return EXIT_SUCCESS;

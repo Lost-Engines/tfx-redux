@@ -49,7 +49,8 @@ enum class configuration_page {
   main,
   realism,
   confirm_quit,
-  confirm_eject
+  confirm_eject,
+  volume
 };
 enum class configuration_action {
   none,
@@ -86,7 +87,9 @@ enum class configuration_item {
   graphics,
   cd_music,
   airspeed_thrust,
-  escape_key
+  escape_key,
+  volume,
+  back
 };
 struct configuration_button {
   dialogue_widget drawing;
@@ -107,6 +110,8 @@ private:
   configuration_audio *audio;
   configuration::graphics_settings *redux;
   bool pilot_ejected;
+  unsigned int volume_row{0};
+  bool dragging_volume{false};
   dialogue_form form;
   void rebuild();
 
@@ -117,6 +122,7 @@ public:
   std::span<configuration_button const> widgets() const;
   configuration_action select(unsigned int index);
   configuration_action click(vec2<int16_t> const &position);
+  void drag_volume(vec2<int16_t> const &position);
   void press(uint8_t scan, bool shift = false);
   bool entering_recording_name() const;
   void draw(render::framebuffer &target) const;

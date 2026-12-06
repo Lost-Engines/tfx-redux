@@ -189,13 +189,19 @@ void runtime::sequence(sample_priority const priority, std::initializer_list<uns
 void runtime::sequence(sample_priority const priority, std::span<unsigned int const> const ids) {
   std::visit([&](auto &device){device.submit(priority, ids);}, effects);
 }
+void runtime::set_volumes(int const sound_percent, int const music_percent) {
+  sound_gain.store(static_cast<float>(std::clamp(sound_percent, 0, 100)) / 100.0f, std::memory_order_relaxed);
+  music_gain.store(static_cast<float>(std::clamp(music_percent, 0, 100)) / 100.0f, std::memory_order_relaxed);
+}
 void runtime::render(std::span<float> const stereo) noexcept {
   std::ranges::fill(stereo, 0);
   // Device callbacks must not propagate exceptions into the platform backend.
   try {
-    if(music) music->render(stereo);
-    if(cd) cd->render(stereo);
-    std::visit([&](auto &device){device.render(stereo);}, effects);
+    auto const music_level{music_gain.load(std::memory_order_relaxed)};
+    auto const sound_level{sound_gain.load(std::memory_order_relaxed)};
+    if(music) music->render(stereo, music_level, sound_level);
+    if(cd) cd->render(stereo, music_level);
+    std::visit([&](auto &device){device.render(stereo, sound_level);}, effects);
   } catch(...) {
     std::ranges::fill(stereo, 0);
   }

@@ -23,6 +23,7 @@ private:
   std::optional<osl_resource_id> resource;
   std::optional<osl_playing_id> playing;
   bool effect_bank{false};
+  bool effects_output{false};                                                  // Keep release tails on the same volume control as their bank.
   std::optional<uint8_t> preselected;
   bool enabled;
   bool ticks_enabled;
@@ -55,7 +56,7 @@ public:
   void stop();
   void enable(bool enabled);
   bool is_enabled() const;
-  void render(std::span<float> stereo);
+  void render(std::span<float> stereo, float music_gain = 1.0f, float sound_gain = 1.0f);
 };
 
 } // namespace tfx::audio

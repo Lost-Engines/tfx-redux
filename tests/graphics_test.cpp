@@ -45,6 +45,7 @@ int main() try {
   state.escape_ejects = parse_graphics("ESCAPE_KEY=eject\r\n").escape_ejects;
   require(state.escape_ejects, "original Escape binding was not read");
   require(!state.audio.engine && !state.audio.cd_music, "old Redux graphics configuration changed music selection");
+  require(state.audio.sound_volume == 100 && state.audio.music_volume == 100, "old preferences changed playback levels");
   require(state.airspeed_thrust_enabled(), "existing installations must start with airspeed thrust");
   require(!parse_graphics("AIRSPEED_THRUST=off\r\n").airspeed_thrust_enabled() && parse_graphics("AIRSPEED_THRUST=1\n").airspeed_thrust_enabled(), "airspeed thrust switch parsing");
   state.airspeed_thrust = false;
@@ -125,6 +126,16 @@ int main() try {
     require(action != buttons.end() && action->enabled && action->drawing.text == (ejected ? "END MISSION" : "EJECT"), "flight menu offers the wrong action for the pilot");
   }
   tfx::presentation::configuration_menu flight_menu{preferences, assets, font, recording, nullptr, &state};
+  flight_menu.click({34, 33});
+  require(flight_menu.page() == tfx::presentation::configuration_page::volume, "volume button missed its page");
+  flight_menu.click({168, 78});
+  require(state.audio.sound_volume == 50 && state.audio.music_volume == 100, "sound slider moved both levels");
+  flight_menu.drag_volume({8, 102});
+  require(state.audio.sound_volume == 0 && state.audio.music_volume == 100, "drag switched sliders when leaving the row");
+  flight_menu.click({168, 102});
+  flight_menu.press(0x4d);
+  flight_menu.press(0x1c);
+  require(state.audio.music_volume == 55 && flight_menu.page() == tfx::presentation::configuration_page::main, "keyboard volume change or return failed");
   flight_menu.click({212, 76});  // Esc Key: Menu
   require(!state.escape_ejects, "the Menu binding was not applied");
   flight_menu.click({244, 76});  // Esc Key: Eject (2x)
@@ -152,6 +163,7 @@ int main() try {
   require(loaded.video.automatic_resolution && loaded.video.lod_scale == .05, "replacement save failed");
   require(loaded.audio.engine == tfx::configuration::music_engine::sc55 && loaded.audio.cd_music == false, "CD off was not preserved independently of the selected synth");
   require(loaded.airspeed_thrust_enabled(), "Realism selection did not survive a restart");
+  require(loaded.audio.sound_volume == 0 && loaded.audio.music_volume == 55, "volume settings did not survive a restart");
   require(loaded.flight_control == control_source::joystick, "Joystick selection did not survive a restart");
   flight_menu.click({202, 171}); // Back to the main flight menu
   flight_menu.click({179, 60});  // Keyboard

@@ -76,6 +76,8 @@ Graphics choices are saved separately in `REDUX.CFG` beside the selected install
 
 ## Sound
 
+Open **Volume** in the flight menu to balance effects and speech against the music. Drag either slider, or use Up and Down to select a slider and Left and Right to adjust it. Zero silences that channel while playback continues. The music level also controls CD tracks.
+
 `--music` chooses the synthesiser for the opening, menus, briefings, news reports and endings. Choose `soundblaster-fm`, `roland-lapc`, `roland-scc1a` or `roland-sc55`. Roland ROMs are found automatically beside the game files or in the default installation directory; `--rom-dir` overrides that lookup. SCC-1A and SC-55 are compatible alternatives to the original SCC-1, whose exact ROM set is unavailable.
 
 CD flight music is independent. Use `--cd-music` to enable it or `--no-cd-music` to hear the selected synth during flight too. For example:

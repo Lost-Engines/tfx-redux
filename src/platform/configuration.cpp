@@ -109,6 +109,8 @@ presentation::configuration_action configure_flight(window &window, resources::e
     .cd_enabled{sound && sound->cd_music_enabled()},
   };
   bool const saved_airspeed_thrust{graphics && graphics->airspeed_thrust};
+  auto const initial_audio{graphics ? graphics->audio : configuration::audio_preferences{}};
+  auto applied_audio{initial_audio};
   presentation::configuration_menu menu{preferences, tables.configuration_widgets(), tables.interface_font(), recording_name, &audio, quit_prompt ? nullptr : graphics, pilot_ejected};
   if(quit_prompt) menu.request_quit();
   auto palette{colours};
@@ -120,7 +122,7 @@ presentation::configuration_action configure_flight(window &window, resources::e
   auto *const previous_input{glfwGetWindowUserPointer(host)};
   glfwSetWindowUserPointer(host, &menu);
   auto const previous_key{window.set_key_callback([](GLFWwindow *const window, int const key, int const, int const action, int const modifiers){
-    if(action == GLFW_PRESS || action == GLFW_REPEAT) {
+    if(key != GLFW_KEY_ESCAPE && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
       static_cast<presentation::configuration_menu *>(glfwGetWindowUserPointer(window))->press(make_code(key), (modifiers & GLFW_MOD_SHIFT) != 0);
     }
   })};
@@ -135,8 +137,11 @@ presentation::configuration_action configure_flight(window &window, resources::e
     }
     bool const escape{glfwGetKey(host, GLFW_KEY_ESCAPE) == GLFW_PRESS};
     if(escape && !escape_held) {
-      result = presentation::configuration_action::resume;
-      break;
+      if(menu.page() == presentation::configuration_page::volume) menu.press(0x01);
+      else {
+        result = presentation::configuration_action::resume;
+        break;
+      }
     }
     escape_held = escape;
     if(!quit_prompt && !menu.entering_recording_name() && (glfwGetKey(host, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS || glfwGetKey(host, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS) && glfwGetKey(host, GLFW_KEY_Q) == GLFW_PRESS) break;
@@ -177,8 +182,15 @@ presentation::configuration_action configure_flight(window &window, resources::e
         }
       }
     }
+    if(mouse && mouse_held && menu.page() == presentation::configuration_page::volume) {
+      if(auto const pointer{window.cursor_position()}) menu.drag_volume(*pointer);
+    }
     mouse_held = mouse;
     if(sound) {
+      if(graphics && (graphics->audio.sound_volume != applied_audio.sound_volume || graphics->audio.music_volume != applied_audio.music_volume)) {
+        sound->set_volumes(graphics->audio.sound_volume, graphics->audio.music_volume);
+        applied_audio = graphics->audio;
+      }
       // Native music-on restarts CD playback. Apply a changed switch once,
       // rather than replaying that command on every open-menu redraw.
       if(audio.sound_enabled != sound->sound_enabled()) sound->enable_sound(audio.sound_enabled);
@@ -209,6 +221,17 @@ presentation::configuration_action configure_flight(window &window, resources::e
   }
   window.set_key_callback(previous_key);
   glfwSetWindowUserPointer(host, previous_input);
+  if(graphics && (graphics->audio.sound_volume != initial_audio.sound_volume || graphics->audio.music_volume != initial_audio.music_volume)) {
+    if(sound) sound->set_volumes(graphics->audio.sound_volume, graphics->audio.music_volume);
+    try {
+      auto saved{configuration::load_graphics(directory)};
+      saved.audio.sound_volume = graphics->audio.sound_volume;
+      saved.audio.music_volume = graphics->audio.music_volume;
+      configuration::save_graphics(directory, saved);
+    } catch(std::exception const &error) {
+      std::cerr << "Volume settings could not be saved: " << error.what() << '\n';
+    }
+  }
   if(graphics && graphics->airspeed_thrust != saved_airspeed_thrust) {
     try {
       configuration::save_graphics(directory, *graphics);

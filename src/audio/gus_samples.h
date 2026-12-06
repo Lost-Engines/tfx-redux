@@ -32,7 +32,7 @@ public:
   void enable(bool enabled);
   void advance(simulation::timer_ticks elapsed);
   void submit(sample_priority priority, std::span<unsigned int const> sequence);
-  void render(std::span<float> stereo);
+  void render(std::span<float> stereo, float gain = 1.0f);
   gus_playback_state value();
 };
 
