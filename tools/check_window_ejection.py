@@ -18,7 +18,10 @@ parser.add_argument('--build',type=Path,default=Path('build'))
 parser.add_argument('--data-dir',type=Path,required=True)
 parser.add_argument('--mission',default='830')
 parser.add_argument('--flight-model',choices=('arcade','simple','military-spec','realistic'),default='arcade')
-parser.add_argument('--end-via-menu',action='store_true',help='cancel and confirm End Mission under the parachute')
+ending=parser.add_mutually_exclusive_group()
+ending.add_argument('--end-via-menu',action='store_true',help='cancel and confirm End Mission under the parachute')
+ending.add_argument('--end-with-control',action='store_true',help='hold Ctrl during the final Escape press')
+parser.add_argument('--pause-before-ending',action='store_true',help='pause the descent before ending the mission')
 a=parser.parse_args();executable=(a.build/'tfx').resolve();data=a.data_dir.resolve()
 with tempfile.TemporaryDirectory(prefix='tfx-x11-ejection-') as temporary:
     directory=Path(temporary);install=directory/'TFX';install.mkdir()
@@ -107,6 +110,7 @@ run
             tap('Control_L+Escape')
             await_text('TFX_TEST_PILOT_LAUNCH')
             await_text('TFX_TEST_PILOT_PARACHUTE')
+            if a.pause_before_ending:tap('Pause')
             if a.end_via_menu:
                 def await_title(title):
                     deadline=time.monotonic()+5
@@ -114,7 +118,7 @@ run
                         if run('xdotool','getwindowname',window).stdout.strip()==title:return
                         time.sleep(.05)
                     raise AssertionError('missing window '+title)
-                tap('Escape')
+                tap('grave')
                 await_title('TFX Redux — Configuration')
                 click_game_pixel(env,window,278,172)
                 await_title('TFX Redux — End mission')
@@ -124,14 +128,15 @@ run
                 click_game_pixel(env,window,278,172)
                 await_title('TFX Redux — End mission')
                 click_game_pixel(env,window,132,116)  # Yes
+                method='End Mission menu'
             else:
-                tap('Control_L+Escape')
+                method='Control_L+Escape' if a.end_with_control else 'Escape'
+                tap(method)
             await_text('Mission result:')
             assert '; outcome 3' in output(),output()[-5000:]
             tap('Escape');game.wait(timeout=10)
             assert game.returncode==0 and 'exited normally' in output() and 'Program received signal' not in output(),output()[-5000:]
             if a.flight_model=='simple':print('Private X11 Simple controls passed: Down, Alt+Left and H reached their live flight consumers')
-            method='End Mission menu' if a.end_via_menu else 'Ctrl+Escape'
             print(f'Parachute deployed and {method} completed the mission with recovery outcome 3.')
     finally:
         for process in (game,display):
