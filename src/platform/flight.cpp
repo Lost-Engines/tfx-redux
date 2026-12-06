@@ -683,6 +683,8 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         .player_ejected{ejected()},
         .player_decoys{defences.ecm},
         .player_distance{tfx::math::distance_estimate(player.integer_position, world_position(shot.state.position))},
+        .aircraft_target_lost{shot.target.actor && shot.target.actor->pool == tfx::weapons::actor_pool::aircraft
+          && air_simulation.aircraft()[shot.target.actor->index]->wreck_removed_in_flight()},
       };
     }},
     .player_distance{[&](tfx::weapons::active_projectile const &shot){

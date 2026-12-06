@@ -60,6 +60,7 @@ struct air_actor {
   std::optional<manoeuvre_cursor> manoeuvre{};
   uint8_t scan_cursor{0};
   uint8_t player_shots{0};
+  bool wreck_removed_in_flight() const;
 };
 struct air_target_scan {};
 struct air_scenery_event {

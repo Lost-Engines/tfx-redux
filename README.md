@@ -36,6 +36,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 
 - The F-22’s canopy frame no longer has a hairline gap when viewed from the side.
 - After ejection, the empty aircraft crashes when it hits terrain or splashes down at sea.
+- Missiles follow a falling aircraft to the ground. If its pilot ejects and the aircraft disappears in mid-air, incoming missiles fly on and fall.
 - External stores on the Eurofighter now produce the drag shown on the arming screen. Dropping the tanks sheds their weight and drag.
 - In Realistic mode the F-22 stays on the catapult while the engines spool up. Aircraft lift off when the wings take their weight, so a normal keyboard takeoff keeps the landing gear intact.
 - Fast mouse movement at low frame rates no longer causes wildly exaggerated pitch or roll inputs.

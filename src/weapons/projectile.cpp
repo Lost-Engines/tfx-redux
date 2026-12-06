@@ -1,8 +1,10 @@
 #include "projectile.h"
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
+#include "math/attitude.h"
 
 namespace tfx::weapons {
 namespace {
@@ -10,6 +12,7 @@ namespace {
 unsigned int constexpr bomblet_weapon{23}, harpoon_weapon{22};
 int constexpr guidance_turn_per_tick{140}, guidance_capture_angle{10880};
 int constexpr terminal_fall_speed{25000}, gravity_velocity_divisor{50}, gravity_displacement_divisor{250};
+int constexpr store_gravity{20};
 
 int32_t wrap(int64_t const value) {
   return std::bit_cast<int32_t>(static_cast<uint32_t>(value));
@@ -24,7 +27,7 @@ void expire(projectile &state, definition const &weapon, uint16_t const elapsed)
 void travel(projectile &state, motion_context const &context) {
   actors::move(state.position, state.angles, wrap(static_cast<int64_t>(context.elapsed) * state.speed), context.height_bounds.x, context.height_bounds.y);
 }
-void gravity(projectile &state, uint16_t const elapsed, int const acceleration = 20) {
+void gravity(projectile &state, uint16_t const elapsed, int const acceleration = store_gravity) {
   int32_t const displacement{wrap(static_cast<int64_t>(elapsed) * state.fall_speed) / gravity_velocity_divisor + (static_cast<int32_t>(elapsed) * elapsed) / 250};
   state.position.y = wrap(static_cast<int64_t>(state.position.y) + displacement);
   state.fall_speed = std::min<int16_t>(word(state.fall_speed + elapsed * acceleration), terminal_fall_speed);
@@ -74,6 +77,11 @@ motion_result advance_motion(projectile &state, definition const &weapon, motion
   if(state.motion == flight_stage::finished) return result;
   state.previous = state.position;
   uint16_t const elapsed{context.elapsed};
+  if(context.aircraft_target_lost && state.motion == flight_stage::guided && weapon.role == weapon_role::air) {
+    double const pitch{math::angle_radians(state.angles.x)};
+    state.unguided_velocity = {state.speed * std::cos(pitch), state.speed * std::sin(pitch)};
+    state.motion = flight_stage::unguided;
+  }
   auto const current_weapon{[&]()->definition const & {return hooks.current_definition ? hooks.current_definition(state.weapon) : weapon;}};
   auto const falling{[&]{
     expire(state, current_weapon(), elapsed);
@@ -122,6 +130,21 @@ motion_result advance_motion(projectile &state, definition const &weapon, motion
     state.secondary = true;
     result.reset_visual = true;
     falling();
+    break;
+  case flight_stage::unguided:
+    {
+    auto &velocity{state.unguided_velocity};
+    double const previous_down{velocity.y};
+    double constexpr terminal{static_cast<double>(terminal_fall_speed) / gravity_velocity_divisor};
+    double constexpr acceleration{static_cast<double>(store_gravity) / gravity_velocity_divisor};
+    // Keep entry momentum, including a climb or a dive already faster than terminal velocity.
+    velocity.y += std::clamp(terminal - previous_down, 0.0, acceleration * elapsed);
+    actors::move(state.position, {0, state.angles.y, 0}, static_cast<int32_t>(std::lround(velocity.x * elapsed)), context.height_bounds.x, context.height_bounds.y);
+    int64_t const y{state.position.y + std::llround((previous_down + velocity.y) * 0.5 * elapsed)};
+    state.position.y = static_cast<int32_t>(std::clamp<int64_t>(y, context.height_bounds.x * actors::position_unit, context.height_bounds.y * actors::position_unit));
+    state.angles.x = math::direction_angle(static_cast<int32_t>(std::lround(velocity.y)), static_cast<int32_t>(std::lround(velocity.x)));
+    state.speed = static_cast<int32_t>(std::lround(std::hypot(velocity.x, velocity.y)));
+    }
     break;
   case flight_stage::falling_store:
     expire(state, current_weapon(), elapsed);

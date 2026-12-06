@@ -226,6 +226,10 @@ void runtime::advance(simulation::timer_ticks const elapsed, math::random_state 
           }},
           .current_definition{[&](uint8_t const weapon)->definition const & {return definitions[weapon];}},
         })};
+        if(shot.state.motion == flight_stage::unguided && shot.target.actor) {
+          if(callbacks.target_cleared) callbacks.target_cleared(shot);
+          shot.target.actor.reset();
+        }
         if(result.reset_visual && callbacks.reset_visual) callbacks.reset_visual(shot.state.weapon, shot.state.secondary);
         if(tfx_effects && definitions[shot.state.weapon].player_proximity && callbacks.player_distance) {
           int32_t const distance{callbacks.player_distance(shot)};

@@ -22,6 +22,7 @@ struct projectile {
   uint8_t weapon;
   bool secondary{false};
   std::span<stage const> program{};                                            // Optional borrowed stage sequence, owned alongside the weapon definitions.
+  vec2d unguided_velocity{0, 0};                                               // Horizontal and downward velocity in Q8 position units per tick.
 };
 struct motion_context {
   uint16_t elapsed;
@@ -35,6 +36,7 @@ struct motion_context {
   bool player_decoys{false};
   int32_t player_distance{0};
   vec2<int32_t> height_bounds{actors::minimum_world_y, actors::maximum_world_y};
+  bool aircraft_target_lost{false};
 };
 struct child_release {
   vec3<int32_t> position;

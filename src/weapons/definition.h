@@ -57,6 +57,7 @@ enum class flight_stage {
   falling_dispenser,
   decoyed,
   accelerating_alias,
+  unguided,                                                                    // Redux flight after an airborne target disappears.
 };
 struct stage {
   uint16_t ticks;

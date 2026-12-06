@@ -1,15 +1,76 @@
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
+#include "actors/air.h"
 #include "weapons/runtime.h"
 
 namespace {
 void require(bool const condition, char const *const message) {
   if(!condition) throw std::runtime_error{message};
 }
+
+void check_airborne_ejection(bool const during_launch) {
+  using tfx::actors::air_flag;
+  using tfx::weapons::active_projectile;
+  using tfx::weapons::flight_stage;
+  tfx::actors::air_actor aircraft{};
+  auto &pose{aircraft.flight.pose};
+  pose.position = {50000, -300000, 50000};
+  pose.flags = std::to_underlying(air_flag::crashed);
+  require(!aircraft.wreck_removed_in_flight(), "missile lost the falling wreck while it was still in the air");
+  auto const retired{std::to_underlying(air_flag::retired)};
+  if(during_launch) pose.flags |= retired;
+  std::array<tfx::weapons::definition, tfx::weapons::weapon_count> definitions;
+  auto &weapon{definitions[4]};
+  weapon.category = 1;
+  weapon.range = 20000;
+  weapon.stages = {{1, flight_stage::accelerating}, {3100, flight_stage::guided}, {0, flight_stage::finished}};
+  tfx::weapons::actor_identity const target{.pool{tfx::weapons::actor_pool::aircraft}, .index{1}};
+  unsigned detachments{0}, impacts{0};
+  tfx::weapons::runtime shots{definitions, {
+    .actor_position{[&](auto){return vec3<int32_t>{pose.position};}},
+    .motion_inputs{[&](active_projectile const &shot, uint16_t const ticks){
+      return tfx::weapons::motion_context{
+        .elapsed{ticks}, .target{pose.position.x, pose.position.y, pose.position.z},
+        .aircraft_target_lost{shot.target.actor == target && aircraft.wreck_removed_in_flight()},
+      };
+    }},
+    .target_cleared{[&](active_projectile const &shot){if(shot.target.actor == target) ++detachments;}},
+    .ground_impact{[&](active_projectile const &, int16_t &){++impacts;}},
+    .redux_visuals{true},
+  }};
+  auto const id{shots.launch({.weapon{4}, .position{0, -200000, 0}, .angles{61440, 0, 0}, .speed{256},
+    .owner{.pool{tfx::weapons::actor_pool::player}}, .target{.actor{target}}})};
+  auto const *shot{shots.projectiles().at(id)};
+  tfx::math::random_state random;
+  shots.advance(1, random);
+  require(shot->state.motion == flight_stage::guided && shot->target.actor == target, "target loss interrupted the launch sequence");
+  if(!during_launch) {
+    shots.advance(1, random);
+    require(shot->state.motion == flight_stage::guided && shot->state.angles.y != 0, "missile failed to track the falling aircraft");
+    pose.flags |= retired;
+  }
+  auto const heading{shot->state.angles.y};
+  auto const start{vec3<int32_t>{shot->state.position}};
+  shots.advance(10, random);
+  require(shot->state.motion == flight_stage::unguided && !shot->target.actor && detachments == 1, "missile kept its retired target");
+  require(shot->state.position.y < start.y && shot->state.position.z > start.z, "target loss discarded the missile's climb or forward speed");
+  pose.position = {-50000, 0, -50000};
+  require(!aircraft.wreck_removed_in_flight(), "a wreck on the ground should remain a valid aim point");
+  for(unsigned step{0}; step < 250 && !shot->spent; ++step) {
+    shots.advance(10, random);
+    require(shot->state.angles.y == heading, "unguided missile turned back toward the aircraft");
+  }
+  require(shot->spent && shot->state.position.y == 0 && impacts == 1, "unguided missile failed to reach the ground");
+  shots.finish_frame();
+  require(shots.projectiles().empty() && detachments == 1, "missile cleared the same aircraft target twice");
+}
 }
 
 int main() try {
+  check_airborne_ejection(false);
+  check_airborne_ejection(true);
   using tfx::weapons::active_projectile;
   using tfx::weapons::actor_pool;
   using tfx::weapons::definition;

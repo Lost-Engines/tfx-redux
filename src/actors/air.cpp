@@ -66,6 +66,10 @@ void approach_heading(air_actor &actor, int16_t const error, air_control_context
 
 } // anonymous namespace
 
+bool air_actor::wreck_removed_in_flight() const {
+  return flagged(*this, air_flag::crashed) && flagged(*this, air_flag::retired) && flight.pose.position.y < 0;
+}
+
 class air_runtime::request_queue {
 private:
   std::vector<air_request> &output;
