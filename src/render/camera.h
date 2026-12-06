@@ -8,6 +8,8 @@
 
 namespace tfx::render {
 
+inline constexpr unsigned int default_max_aircraft_dot_size{5};
+
 enum class projection_mode {
   continuous,
   original_model
@@ -32,6 +34,7 @@ struct camera {
   vec3<math::angle> view_angles{0, 0, 0};
   // Integer world/terrain anchor; chase smoothing can offset position from it.
   vec3<int32_t> world_anchor{0, 0, 0};
+  unsigned int max_aircraft_dot_size{default_max_aircraft_dot_size};           // Diameter in render pixels.
   point_projection projector() const;
   bool sphere_visible(vec3d const &world, double radius) const;
   vec3d transform(vec3d const &world) const;

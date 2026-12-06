@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <map>
 #include <numbers>
 #include <optional>
 #include <stdexcept>
@@ -61,7 +62,13 @@ auto main(int const argc, char const *const argv[])->int try {
   tfx::configuration::graphics_settings graphics;
   auto &video{graphics.video};
   auto &scale{graphics.window_scale};
-  std::vector<std::pair<tfx::configuration::graphics_field, std::string>> graphics_overrides;
+  using tfx::configuration::graphics_field;
+  std::map<std::string_view, graphics_field> const graphics_options{
+    {"resolution", graphics_field::resolution}, {"scale", graphics_field::window_scale},
+    {"fov", graphics_field::field_of_view}, {"draw-distance", graphics_field::draw_distance},
+    {"lod-scale", graphics_field::lod_scale}, {"max-aircraft-dot-size", graphics_field::max_aircraft_dot_size},
+  };
+  std::vector<std::pair<graphics_field, std::string>> graphics_overrides;
   unsigned int scene_radius{6};
   unsigned int frame_limit{0};
   unsigned int flight_steps{0};
@@ -112,6 +119,7 @@ auto main(int const argc, char const *const argv[])->int try {
     ("fov", boost::program_options::value<std::string>()->value_name("DEGREES"), "Horizontal field of view, 10..170 (original/default: 64.01)")
     ("draw-distance", boost::program_options::value<std::string>()->value_name("N"), "Terrain radius in cells (default: 16; original: 8); 0/infinite draws the whole map")
     ("lod-scale", boost::program_options::value<std::string>()->value_name("N"), "Visual LOD distance multiplier; default 0.1; 0 disables mesh cutoffs, 1 is original")
+    ("max-aircraft-dot-size", boost::program_options::value<std::string>()->value_name("PIXELS"), "Maximum diameter of distant aircraft dots in render pixels (default 5)")
     ("scale", boost::program_options::value<std::string>()->value_name("N"), "Initial window scale (320x200 or --resolution); 0 fits desktop")
     ("fullscreen", "Start fullscreen; Alt+Enter toggles at any time");
   boost::program_options::options_description allowed_options;
@@ -267,10 +275,8 @@ auto main(int const argc, char const *const argv[])->int try {
       } else {
         throw std::runtime_error{"flight model must be arcade, simple, military-spec or realistic"};
       }
-    } else if(key == "resolution" || key == "scale" || key == "fov" || key == "draw-distance" || key == "lod-scale") {
-      using tfx::configuration::graphics_field;
-      auto const field{key == "resolution" ? graphics_field::resolution : key == "scale" ? graphics_field::window_scale
-        : key == "fov" ? graphics_field::field_of_view : key == "draw-distance" ? graphics_field::draw_distance : graphics_field::lod_scale};
+    } else if(auto const found{graphics_options.find(key)}; found != graphics_options.end()) {
+      auto const field{found->second};
       auto const text{value()};
       tfx::configuration::set_graphics_value(graphics, field, text);
       graphics_overrides.emplace_back(field, text);

@@ -14,6 +14,7 @@ struct view_settings {
   double field_of_view{64.01076641616699};                                     // 2 atan(160 / 256), original horizontal FOV.
   unsigned int draw_distance{16};                                              // Terrain cells; zero draws the complete map.
   double lod_scale{.1};                                                        // Zero holds the most detailed visual representation.
+  unsigned int max_aircraft_dot_size{default_max_aircraft_dot_size};
 };
 
 struct interface_layout {
@@ -34,6 +35,7 @@ inline camera scene_camera(camera const &source, view_settings const &settings) 
   result.focal_distance = settings.resolution.x / (2 * std::tan(settings.field_of_view * std::numbers::pi / 360));
   if(source.opening == aperture::missile_nose) result.focal_distance /= 2;
   result.projection = projection_mode::continuous;
+  result.max_aircraft_dot_size = settings.max_aircraft_dot_size;
   result.viewport_minimum = {0, 0};
   result.viewport_maximum = {static_cast<int16_t>(settings.resolution.x - 1), static_cast<int16_t>(std::clamp(layout.project(vec2d{source.viewport_maximum}).y, 0.0, static_cast<double>(settings.resolution.y - 1)))};
   result.far_distance = settings.draw_distance ? settings.draw_distance * 2048.0 : std::numeric_limits<double>::infinity();
@@ -57,6 +59,7 @@ inline std::optional<scene_region> instrument_camera(camera const &source, view_
   if(end.x <= begin.x || end.y <= begin.y) return {};
   auto view{source};
   view.projection = projection_mode::continuous;
+  view.max_aircraft_dot_size = settings.max_aircraft_dot_size;
   view.projection_origin = layout.project(source.projection_origin) - vec2d{begin};
   view.focal_distance = source.focal_distance * layout.scale;
   view.viewport_minimum = {0, 0};

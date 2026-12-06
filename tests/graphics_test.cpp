@@ -29,7 +29,9 @@ int main() try {
     {graphics_field::resolution, "10000x10000"}, {graphics_field::resolution, "640x400junk"},
     {graphics_field::field_of_view, "nan"}, {graphics_field::field_of_view, "9"}, {graphics_field::field_of_view, "171"},
     {graphics_field::draw_distance, "-1"}, {graphics_field::draw_distance, "10001"},
-    {graphics_field::lod_scale, "-0.1"}, {graphics_field::lod_scale, "inf"}, {graphics_field::window_scale, "17"}}) {
+    {graphics_field::lod_scale, "-0.1"}, {graphics_field::lod_scale, "inf"}, {graphics_field::window_scale, "17"},
+    {graphics_field::max_aircraft_dot_size, "0"}, {graphics_field::max_aircraft_dot_size, "2.5"},
+    {graphics_field::max_aircraft_dot_size, "-1"}, {graphics_field::max_aircraft_dot_size, "4294967296"}}) {
     bool refused{false};
     try {
       set_graphics_value(state, field, text);
@@ -37,9 +39,13 @@ int main() try {
       refused = true;
     }
     require(refused, "invalid graphics value accepted");
+    require(state.video.max_aircraft_dot_size == unchanged.video.max_aircraft_dot_size, "rejected edit changed the aircraft dot cap");
     require(state.video.resolution == unchanged.video.resolution && state.video.field_of_view == unchanged.video.field_of_view && state.video.lod_scale == unchanged.video.lod_scale && state.video.draw_distance == unchanged.video.draw_distance && state.window_scale == unchanged.window_scale, "rejected edit mutated settings");
   }
   state = parse_graphics("# test\r\nRESOLUTION=1001x603\r\nFOV=97.25\nDRAW_DISTANCE=INFINITE\nLOD_SCALE=0\nWINDOW_SCALE=2\nUNKNOWN=kept out\n");
+  require(state.video.max_aircraft_dot_size == 5 && unchanged.video.max_aircraft_dot_size == 5, "new and existing installs must default to a five-pixel aircraft dot cap");
+  state.video.max_aircraft_dot_size = parse_graphics("MAX_AIRCRAFT_DOT_SIZE=7\n").video.max_aircraft_dot_size;
+  require(state.video.max_aircraft_dot_size == 7, "saved aircraft dot cap was ignored");
   require(!state.flight_control, "old Redux preferences overrode the installation's controller");
   require(!state.escape_ejects && !unchanged.escape_ejects, "Escape must open the menu on existing and new installations");
   state.escape_ejects = parse_graphics("ESCAPE_KEY=eject\r\n").escape_ejects;
@@ -71,7 +77,9 @@ int main() try {
   edit(apply, 2, "105.5");
   edit(apply, 0, "AUTO");
   edit(apply, 1, "FIT");
+  edit(apply, 5, "3");
   apply.click({260, 172});
+  require(apply.value().video.max_aircraft_dot_size == 3 && state.video.max_aircraft_dot_size == 7, "editing the aircraft dot cap did not preserve the pending choice");
   require(apply.result() == graphics_action::apply && apply.value().video.field_of_view == 105.5 && apply.value().video.automatic_resolution && apply.value().window_scale == 0 && apply.window_resize_requested(), "arbitrary values/auto/fit did not apply");
   require(state.video.field_of_view == 97.25, "menu changed its input before Apply");
   graphics_menu precision{font, graphics_settings{}};
@@ -84,6 +92,7 @@ int main() try {
   defaults.click({70, 172});
   defaults.click({260, 172});
   auto const &fresh{defaults.value()};
+  require(fresh.video.max_aircraft_dot_size == 5, "Defaults did not restore the aircraft dot cap");
   require(fresh.video.automatic_resolution && fresh.video.draw_distance == 16 && fresh.video.lod_scale == .1 && fresh.video.field_of_view == graphics_settings{}.video.field_of_view && fresh.window_scale == 0, "Defaults did not restore all graphics choices");
   require(fresh.audio.engine == state.audio.engine && fresh.audio.cd_music == state.audio.cd_music, "graphics Defaults changed audio choices");
   require(fresh.escape_ejects, "graphics Defaults changed the Escape binding");
@@ -95,6 +104,14 @@ int main() try {
   require(limits.value().video.draw_distance == 10000, "cannot step back from infinite distance");
   limits.click({132, 124});
   require(limits.value().video.lod_scale == 0, "LOD went negative");
+  limits.press(graphics_key::down);
+  limits.press(graphics_key::left);
+  require(limits.value().video.max_aircraft_dot_size == 6, "keyboard did not reach the aircraft dot setting");
+  edit(limits, 5, "1");
+  limits.click({132, 140});
+  require(limits.value().video.max_aircraft_dot_size == 1, "aircraft dot cap dropped below one pixel");
+  limits.click({276, 140});
+  require(limits.value().video.max_aircraft_dot_size == 2, "aircraft dot arrow did not step by one pixel");
   auto const root{std::filesystem::temp_directory_path() / ("tfx-graphics-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))};
   std::filesystem::create_directory(root);
   struct cleanup {
@@ -112,6 +129,7 @@ int main() try {
   state.video.field_of_view = graphics_settings{}.video.field_of_view;
   save_graphics(root, state);
   auto loaded{load_graphics(root)};
+  require(loaded.video.max_aircraft_dot_size == 7, "aircraft dot cap did not survive a restart");
   require(loaded.video.field_of_view == state.video.field_of_view && loaded.video.resolution == state.video.resolution && loaded.window_scale == state.window_scale && loaded.video.draw_distance == 0, "saved choices lost precision or values");
   require(loaded.audio.engine == state.audio.engine && loaded.audio.cd_music == true, "graphics save lost independent CD/synth choices");
   require(loaded.escape_ejects, "saved Escape binding did not survive a restart");

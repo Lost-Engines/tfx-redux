@@ -9,7 +9,7 @@
 
 namespace tfx::configuration {
 namespace {
-std::array<std::string_view, 5> constexpr names{"RESOLUTION", "WINDOW_SCALE", "FOV", "DRAW_DISTANCE", "LOD_SCALE"};
+std::array<std::string_view, 6> constexpr names{"RESOLUTION", "WINDOW_SCALE", "FOV", "DRAW_DISTANCE", "LOD_SCALE", "MAX_AIRCRAFT_DOT_SIZE"};
 // Indexed by the original CONTROL device numbers.
 std::array<std::string_view, 3> constexpr control_names{"keyboard", "joystick", "mouse"};
 std::string_view trim(std::string_view text) {
@@ -92,6 +92,13 @@ void set_graphics_value(graphics_settings &settings, graphics_field const field,
     next.video.lod_scale = parsed;
     break;
   }
+  case graphics_field::max_aircraft_dot_size:
+    {
+    auto const parsed{integer(value)};
+    if(parsed == 0) throw std::invalid_argument{"Aircraft dot size must be at least 1 pixel."};
+    next.video.max_aircraft_dot_size = parsed;
+    break;
+  }
   }
   settings = next;
 }
@@ -107,6 +114,8 @@ std::string graphics_value(graphics_settings const &settings, graphics_field con
     return settings.video.draw_distance ? std::to_string(settings.video.draw_distance) : "INFINITE";
   case graphics_field::lod_scale:
     return std::format("{:.6g}", settings.video.lod_scale);
+  case graphics_field::max_aircraft_dot_size:
+    return std::to_string(settings.video.max_aircraft_dot_size);
   }
   throw std::invalid_argument{"Unknown graphics option."};
 }

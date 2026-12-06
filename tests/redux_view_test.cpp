@@ -35,15 +35,20 @@ int main() try {
   framebuffer image;
   image.resize({1001, 603});
   require(image.pixels.size() == 1001u * 603u, "non-integer render dimensions were lost");
+  auto point_view{inspection_camera({0, 0, 0}, 0, 0)};
   for(auto const &size : {vec2<int>{1920, 1200}, vec2<int>{3840, 2160}, vec2<int>{5120, 2160}}) {
     tfx::models::primitive point{
       .kind{tfx::models::primitive_kind::point}, .vertices{}, .colour{32}, .pixel_size{1}, .attachment_slot{},
     };
     for(double focal : {size.x * .15, size.x * .5}) {
+      point_view.focal_distance = focal;
+      point_view.max_aircraft_dot_size = 5;
       point.point_role = tfx::models::point_role::aircraft;
-      require(std::lround(tfx::render::point_diameter(point, size, focal, 12000)) == 5, "aircraft marker exceeds its five-pixel cap or changes with FOV");
+      require(tfx::render::point_diameter(point, size, point_view, 12000) == 5, "aircraft marker exceeds its five-pixel cap or changes with FOV");
+      point_view.max_aircraft_dot_size = 3;
+      require(tfx::render::point_diameter(point, size, point_view, 12000) == 3, "aircraft marker ignored the smaller cap");
       point.point_role = tfx::models::point_role::particle;
-      require(std::lround(tfx::render::point_diameter(point, size, focal, 12000)) == (size.y == 1200 ? 6 : 11), "distant missile smoke shrank below one scaled VGA pixel");
+      require(std::lround(tfx::render::point_diameter(point, size, point_view, 12000)) == (size.y == 1200 ? 6 : 11), "distant missile smoke shrank below one scaled VGA pixel");
     }
   }
   // A distant city still reads as two classes of lamps at high resolutions.
@@ -52,10 +57,11 @@ int main() try {
       .kind{tfx::models::primitive_kind::point}, .vertices{}, .colour{16}, .pixel_size{1}, .attachment_slot{},
     };
     for(double const focal : {size.x * .4, size.x * .8}) {
+      point_view.focal_distance = focal;
       lamp.pixel_size = 1;
-      auto const small{std::lround(tfx::render::point_diameter(lamp, size, focal, 100000))};
+      auto const small{std::lround(tfx::render::point_diameter(lamp, size, point_view, 100000))};
       lamp.pixel_size = 2;
-      auto const large{std::lround(tfx::render::point_diameter(lamp, size, focal, 100000))};
+      auto const large{std::lround(tfx::render::point_diameter(lamp, size, point_view, 100000))};
       require(small >= (size.y == 2160 ? 5 : 3) && large > small, "distant light sizes collapsed");
       require(large <= (size.y == 2160 ? 8 : 5), "distant light obscures nearby detail");
     }
@@ -88,8 +94,10 @@ int main() try {
     .resolution{1600, 900},
     .field_of_view{90},
     .draw_distance{0},
+    .max_aircraft_dot_size{2},
   };
   auto view{scene_camera(source, settings)};
+  require(view.max_aircraft_dot_size == 2, "main camera did not take the configured aircraft dot cap");
   require(std::abs(view.focal_distance - 800) < 1e-8, "horizontal FOV does not describe the actual target width");
   auto const a{view.project({100, 0, 1000})};
   auto const b{view.project({0, 100, 1000})};
@@ -126,6 +134,7 @@ int main() try {
   source.focal_distance = 256;
   auto const region{instrument_camera(source, settings, {20, 135}, {70, 169})};
   require(region && region->size.x > 51 && region->size.y > 35, "MFD kept its original small raster");
+  require(region->view.max_aircraft_dot_size == 2, "MFD camera did not take the configured aircraft dot cap");
   require(std::isinf(region->view.far_distance), "MFD retained its local draw-distance limit");
   interface_layout const layout{settings.resolution};
   auto const local{region->view.project({2, 3, 100}) + vec2d{region->position}};

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include "models/shape.h"
-#include "render/framebuffer.h"
+#include "render/camera.h"
 
 namespace tfx::render {
 
@@ -16,9 +16,9 @@ inline double vga_pixel_scale(vec2<int> const &size) {
 inline double object_point_diameter(vec2<int> const &size) {
   return std::max(1.0, std::min(size.x, size.y) / 720.0);
 }
-inline int aircraft_point_diameter(vec2<int> const &size, unsigned int const pixels = 1) {
+inline int aircraft_point_diameter(vec2<int> const &size, unsigned int const pixels, unsigned int const maximum) {
   double const scale{std::max(1.0, vga_pixel_scale(size))};
-  double const diameter{std::min(5.0, std::max(pixels * scale, 1.5 * scale - .5))};
+  double const diameter{std::min<double>(maximum, std::max(pixels * scale, 1.5 * scale - .5))};
   return static_cast<int>(std::lround(diameter));
 }
 inline double light_diameter(unsigned int const pixels, vec2<int> const &size, double const focal_distance, double const distance) {
@@ -30,11 +30,11 @@ inline double light_diameter(unsigned int const pixels, vec2<int> const &size, d
   return std::lerp(far_diameter, near_diameter, glow_distance / std::hypot(glow_distance, distance));
 }
 inline double point_diameter(models::primitive const &point, vec2<int> const &size,
-                             double focal_distance, double distance) {
+                             camera const &view, double distance) {
   if(point.point_role == models::point_role::object) return object_point_diameter(size);
-  if(point.point_role == models::point_role::aircraft) return aircraft_point_diameter(size, point.pixel_size);
-  if(point.point_role == models::point_role::particle) return point.pixel_size * std::max({1.0, vga_pixel_scale(size), focal_distance / 512.0});
-  return light_diameter(point.pixel_size, size, focal_distance, distance);
+  if(point.point_role == models::point_role::aircraft) return aircraft_point_diameter(size, point.pixel_size, view.max_aircraft_dot_size);
+  if(point.point_role == models::point_role::particle) return point.pixel_size * std::max({1.0, vga_pixel_scale(size), view.focal_distance / 512.0});
+  return light_diameter(point.pixel_size, size, view.focal_distance, distance);
 }
 
 } // namespace tfx::render

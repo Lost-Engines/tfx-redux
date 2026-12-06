@@ -1,12 +1,13 @@
 #include "graphics_menu.h"
 #include <array>
 #include <format>
+#include <limits>
 
 namespace tfx::presentation {
 namespace {
 using configuration::graphics_field;
-std::array<std::string_view, 5> constexpr labels{"RENDER SIZE", "WINDOW SCALE", "HORIZONTAL FOV", "DRAW DISTANCE", "LOD SCALE"};
-std::array<std::string_view, 5> constexpr hints{"AUTO FOLLOWS THE WINDOW PIXELS", "FIT / 0 FITS THE DESKTOP", "HORIZONTAL ANGLE: 10 TO 170 DEGREES", "RADIUS IN CELLS; 0 / INFINITE = WHOLE MAP", "0 = FULL DETAIL; 1 = ORIGINAL CUTOFFS"};
+std::array<std::string_view, 6> constexpr labels{"RENDER SIZE", "WINDOW SCALE", "HORIZONTAL FOV", "DRAW DISTANCE", "LOD SCALE", "MAX AIRCRAFT DOT"};
+std::array<std::string_view, labels.size()> constexpr hints{"AUTO FOLLOWS THE WINDOW PIXELS", "FIT / 0 FITS THE DESKTOP", "HORIZONTAL ANGLE: 10 TO 170 DEGREES", "RADIUS IN CELLS; 0 / INFINITE = WHOLE MAP", "0 = FULL DETAIL; 1 = ORIGINAL CUTOFFS", "MAXIMUM DIAMETER IN PIXELS"};
 dialogue_widget field_widget(unsigned int row) {
   return {
     .position{16, static_cast<uint8_t>(3 + row * 2)},
@@ -118,9 +119,12 @@ void graphics_menu::adjust(int direction) {
     std::array<unsigned int, 12> constexpr distances{1, 4, 8, 16, 24, 32, 48, 64, 100, 200, 10000, 10001};
     auto const distance{static_cast<unsigned int>(choose(distances, pending.video.draw_distance ? pending.video.draw_distance : 10001))};
     pending.video.draw_distance = distance == 10001 ? 0 : distance;
-  } else {
+  } else if(field == graphics_field::lod_scale) {
     std::array<double, 11> constexpr scales{0, .01, .05, .1, .25, .5, 1, 2, 5, 10, 100};
     pending.video.lod_scale = choose(scales, pending.video.lod_scale);
+  } else if(field == graphics_field::max_aircraft_dot_size) {
+    auto const next{static_cast<int64_t>(pending.video.max_aircraft_dot_size) + direction};
+    pending.video.max_aircraft_dot_size = static_cast<unsigned int>(std::clamp<int64_t>(next, 1, std::numeric_limits<unsigned int>::max()));
   }
 }
 void graphics_menu::press(graphics_key key, bool shift) {
@@ -167,7 +171,8 @@ void graphics_menu::press(graphics_key key, bool shift) {
   case graphics_key::down:
     if(accept_field()) {
       int const direction{key == graphics_key::up || (key == graphics_key::tab && shift) ? -1 : 1};
-      selected = static_cast<unsigned int>((static_cast<int>(selected) + direction + 5) % 5);
+      int constexpr count{static_cast<int>(labels.size())};
+      selected = static_cast<unsigned int>((static_cast<int>(selected) + direction + count) % count);
     }
     break;
   }
@@ -213,6 +218,8 @@ void graphics_menu::click(vec2<int16_t> const &point) {
 void graphics_menu::draw(render::framebuffer &image) const {
   draw_dialogue_form(image, form);
   font.draw(image, {160 - font.measure("REDUX GRAPHICS") / 2, 33}, "REDUX GRAPHICS", dialogue_palette_base + 15);
+  std::string_view constexpr instructions{"CLICK A VALUE TO TYPE OR USE THE ARROWS"};
+  font.draw(image, {160 - font.measure(instructions) / 2, 44}, instructions, dialogue_palette_base + 15);
   for(unsigned int row{0}; row < labels.size(); ++row) {
     font.draw(image, {24, 58 + static_cast<int>(row) * 16}, labels[row], dialogue_palette_base + 15);
     auto field{field_widget(row)};
@@ -224,8 +231,7 @@ void graphics_menu::draw(render::framebuffer &image) const {
     for(bool right : {false, true}) draw_dialogue_widget(image, font, form, arrow_widget(row, right));
   }
   auto const hint{error.empty() ? hints[selected] : std::string_view{error}};
-  font.draw(image, {160 - font.measure(hint) / 2, 140}, hint, dialogue_palette_base + 15);
-  font.draw(image, {31, 151}, "CLICK VALUE TO TYPE; ARROWS TO ADJUST", dialogue_palette_base + 15);
+  font.draw(image, {160 - font.measure(hint) / 2, 152}, hint, dialogue_palette_base + 15);
   for(auto const &button : actions) draw_dialogue_widget(image, font, form, button);
 }
 } // namespace tfx::presentation

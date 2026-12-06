@@ -37,9 +37,9 @@ void check_disc(tfx::render::framebuffer const &image, vec2d const &centre, int 
   int const last{diameter / 2};
   int const first{last + 1 - diameter};
   auto const at{[&](int x, int y){return image.pixels[(pixel.y + y) * image.size.x + pixel.x + x];}};
-  for(int i{first}; i <= last; ++i) require(at(i, 0) == ink && at(0, i) == ink, "distant contact is smaller than its screen-space floor");
+  for(int i{first}; i <= last; ++i) require(at(i, 0) == ink && at(0, i) == ink, "distant contact is smaller than its expected diameter");
   require(at(first - 1, 0) == 255 && at(last + 1, 0) == 255 && at(0, first - 1) == 255 && at(0, last + 1) == 255, "distant contact exceeds its expected diameter");
-  require(at(first, first) == 255 && at(last, last) == 255, "distant contact has square corners");
+  if(diameter > 2) require(at(first, first) == 255 && at(last, last) == 255, "distant contact has square corners");
 }
 
 void check_valley_intercept(tfx::world::assets &assets, tfx::resources::executable_tables const &tables, tfx::world::environment const &environment) {
@@ -59,12 +59,23 @@ void check_valley_intercept(tfx::world::assets &assets, tfx::resources::executab
       for(double lod : {0., .1, 1.}) {
         tfx::world::scene scene{environment, assets};
         scene.set_visual_lod_scale(lod);
-        vec3d const distant{contact.x, contact.y, eye.z + 32000};
+        // Here even the 4K MiG's projected silhouette fits inside one pixel.
+        vec3d const distant{contact.x, contact.y, eye.z + 64000};
         auto const actor{scene.create_actor("mig_29", distant, {0, 32768, 0}, true)};
         renderer.output.pixels.fill(255);
         scene.draw(renderer, view, 1);
         check_disc(renderer.output, view.project(view.transform(distant)), 5, assets.model_colours(0)[32]);
         check_disc(renderer.output, view.project(view.transform({distant.x, 0, distant.z})), 5, 0);
+        if(fov == 64 && lod == .1) {
+          auto custom{view};
+          for(int cap : {1, 2, 3, 4, 7}) {
+            custom.max_aircraft_dot_size = static_cast<unsigned int>(cap);
+            renderer.output.pixels.fill(255);
+            scene.draw(renderer, custom, 1);
+            check_disc(renderer.output, custom.project(custom.transform(distant)), cap, assets.model_colours(0)[32]);
+            check_disc(renderer.output, custom.project(custom.transform({distant.x, 0, distant.z})), cap, 0);
+          }
+        }
 
         scene.place_actor(actor, contact, {0, 32768, 0});
         renderer.output.pixels.fill(255);
@@ -79,6 +90,14 @@ void check_valley_intercept(tfx::world::assets &assets, tfx::resources::executab
         } else if(size.x == 1920 && fov == 100) {
           check_disc(renderer.output, body, 5, assets.model_colours(0)[32]);
           check_disc(renderer.output, shadow, 5, 0);
+          auto smaller{view};
+          smaller.max_aircraft_dot_size = 1;
+          renderer.output.pixels.fill(255);
+          scene.draw(renderer, smaller, 1);
+          for(auto const *centre : {&body, &shadow}) {
+            auto const span{ink_extent(renderer.output, *centre, 8)};
+            require(span.x > 1 && span.x < 5, "the smaller cap should retain the MiG and shadow silhouettes at this range");
+          }
         }
       }
       if(size.x == 3840 && fov == 64) {
@@ -326,8 +345,8 @@ void check_night_effects(tfx::world::assets &assets, tfx::resources::executable_
 int main(int argc, char const *const argv[]) try {
   if(argc != 2) throw std::runtime_error{"usage: redux_effects_probe DATA_DIR"};
   for(unsigned int pixels : {1u, 2u}) {
-    require(tfx::render::aircraft_point_diameter({320, 200}, pixels) == static_cast<int>(pixels), "VGA aircraft marker changed size");
-    require(tfx::render::aircraft_point_diameter({7680, 4320}, pixels) == 5, "aircraft marker exceeds five pixels at 8K");
+    require(tfx::render::aircraft_point_diameter({320, 200}, pixels, 9) == static_cast<int>(pixels), "a higher cap enlarged a VGA aircraft marker");
+    require(tfx::render::aircraft_point_diameter({7680, 4320}, pixels, tfx::render::default_max_aircraft_dot_size) == 5, "default aircraft marker exceeds five pixels at 8K");
   }
   tfx::resources::archive const game{tfx::resources::find_game_archive(argv[1])};
   tfx::resources::executable_tables const tables{std::filesystem::path{argv[1]} / "TFX.DAT"};
@@ -612,7 +631,7 @@ int main(int argc, char const *const argv[]) try {
   auto wide{narrow};
   wide.focal_distance /= 2;
   require(!narrow.sphere_visible({90, 0, 100}, 1) && wide.sphere_visible({90, 0, 100}, 1), "smoke visibility ignores camera FOV");
-  std::cout << "Smoke spacing is independent of update divisions; animated appearance and lifetime are independent of LOD; lights are smaller discs with correct depth visibility; aircraft have a resolution-aware minimum; lights shrink with distance\n";
+  std::cout << "Smoke spacing is independent of update divisions; animated appearance and lifetime are independent of LOD; lights are smaller discs with correct depth visibility; distant aircraft and shadows respect the configured dot cap; lights shrink with distance\n";
 
 } catch(std::exception const &error) {
   std::cerr << error.what() << '\n';

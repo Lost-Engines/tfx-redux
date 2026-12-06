@@ -438,7 +438,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       bool const shadow{path == render::model_render_path::ground_shadow};
       bool const point_lod{detail->kind >= models::detail_kind::pixel_block};
       unsigned int const dot_size{detail->kind == models::detail_kind::pixel_block ? 2u : 1u};
-      int const marker_diameter{aircraft_mesh ? render::aircraft_point_diameter(renderer.output.size, dot_size) : 0};
+      int const marker_diameter{aircraft_mesh ? render::aircraft_point_diameter(renderer.output.size, dot_size, view.max_aircraft_dot_size) : 0};
       auto const object_role{item.aircraft_radius ? models::point_role::aircraft : models::point_role::object};
       auto const paint_dot{[&](unsigned int const size, uint8_t const colour, models::point_role const role){
         models::primitive const dot{
@@ -536,6 +536,9 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
         double constexpr infinity{std::numeric_limits<double>::infinity()};
         vec2d left{infinity, 0}, right{-infinity, 0};
         vec2d top{0, infinity}, bottom{0, -infinity};
+        // Preserve thin wing and shadow spans below one scaled VGA pixel
+        // even when the player asks for a smaller distant marker.
+        double const coverage_span{std::max(2.0 * marker_diameter, render::vga_pixel_scale(renderer.output.size))};
         for(auto const &primitive : geometry.primitives) {
           if(primitive.kind == models::primitive_kind::point) continue;
           if(!body) body = &primitive;
@@ -550,7 +553,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
             if(screen.x > right.x) right = screen;
             if(screen.y < top.y) top = screen;
             if(screen.y > bottom.y) bottom = screen;
-            if(std::max(right.x - left.x, bottom.y - top.y) >= 2 * marker_diameter) {
+            if(std::max(right.x - left.x, bottom.y - top.y) >= coverage_span) {
               resolved = true;
               break;
             }

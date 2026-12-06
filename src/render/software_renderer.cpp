@@ -316,7 +316,7 @@ void software_renderer::primitive(models::primitive const &source, std::span<mod
           for(unsigned int col{0}; col < source.pixel_size; ++col) ink(x + static_cast<int>(col), y + static_cast<int>(row), ink_index, source.mode);
         }
       } else {
-        int const diameter{static_cast<int>(std::lround(point_diameter(source, output.size, view.focal_distance, v.length())))};
+        int const diameter{static_cast<int>(std::lround(point_diameter(source, output.size, view, v.length())))};
         point_sprite const sprite{{x, y}, vec2d{point}, v.z, diameter, ink_index, source.mode};
         if(collect_points) {
           points.push_back(sprite);
