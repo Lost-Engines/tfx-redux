@@ -105,11 +105,12 @@ private:
   bool editing_video_name{false};
   configuration_audio *audio;
   configuration::graphics_settings *redux;
+  bool pilot_ejected;
   dialogue_form form;
   void rebuild();
 
 public:
-  configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *audio = nullptr, configuration::graphics_settings *redux = nullptr);
+  configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *audio = nullptr, configuration::graphics_settings *redux = nullptr, bool pilot_ejected = false);
   configuration_page page() const;
   void request_quit();
   std::span<configuration_button const> widgets() const;

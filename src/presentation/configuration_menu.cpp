@@ -48,14 +48,15 @@ configuration_menu_assets::configuration_menu_assets(std::span<uint8_t const> co
   unavailable_on = string(0x2654);
 }
 
-configuration_menu::configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *const audio, configuration::graphics_settings *const redux)
+configuration_menu::configuration_menu(configuration::settings &preferences, configuration_menu_assets const &assets, widget_font const &font, std::string &recording_name, configuration_audio *const audio, configuration::graphics_settings *const redux, bool const pilot_ejected)
   :
   preferences{preferences},
     assets{assets},
     font{font},
     video_name{recording_name},
     audio{audio},
-    redux{redux} {
+    redux{redux},
+    pilot_ejected{pilot_ejected} {
   rebuild();
 }
 configuration_page configuration_menu::page() const {
@@ -156,10 +157,10 @@ void configuration_menu::rebuild() {
       for(unsigned int index{0}; index != 2; ++index) add(assets.switches[index], static_cast<uint8_t>(10 + index * 3), 15, configuration_item::airspeed_thrust, static_cast<uint8_t>(index), redux->airspeed_thrust_enabled() == (index != 0));
     }
   }
-  add("EJECT", 32, 17, configuration_item::eject);
+  add(pilot_ejected ? "END MISSION" : "EJECT", pilot_ejected ? 30 : 32, 17, configuration_item::eject);
   add(assets.quit, 5, 17, configuration_item::quit);
   add(assets.resume, 13, 17, configuration_item::resume);
-  add(current == configuration_page::main ? assets.realism_title : assets.main_title, 23, 17, configuration_item::change_page);
+  add(current == configuration_page::main ? assets.realism_title : assets.main_title, pilot_ejected ? 22 : 23, 17, configuration_item::change_page);
   if(redux) add("GRAPHICS", 29, 0, configuration_item::graphics);
 }
 configuration_action configuration_menu::select(unsigned int const index) {
@@ -301,8 +302,12 @@ void configuration_menu::draw(render::framebuffer &target) const {
   for(auto const &button : buttons) if(button.item != configuration_item::cd_music) draw_dialogue_widget(target, font, form, button.drawing);
   if(current == configuration_page::confirm_eject) {
     int const centre{(form.position.x + 1) * dialogue_cell_pixels + form.size.x * 4};
-    font.draw(target, {centre - font.measure("EJECT?") / 2, 82}, "EJECT?", dialogue_palette_base + 15);
-    font.draw(target, {centre - font.measure("LEAVE AIRCRAFT") / 2, 94}, "LEAVE AIRCRAFT", dialogue_palette_base + 15);
+    if(pilot_ejected) {
+      font.draw(target, {centre - font.measure("END MISSION?") / 2, 88}, "END MISSION?", dialogue_palette_base + 15);
+    } else {
+      font.draw(target, {centre - font.measure("EJECT?") / 2, 82}, "EJECT?", dialogue_palette_base + 15);
+      font.draw(target, {centre - font.measure("LEAVE AIRCRAFT") / 2, 94}, "LEAVE AIRCRAFT", dialogue_palette_base + 15);
+    }
     return;
   }
   if(current == configuration_page::confirm_quit) {

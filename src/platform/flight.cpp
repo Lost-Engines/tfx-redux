@@ -2995,7 +2995,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         // Native 0x85d1d still performs D/Shift+D after the arming call.
         finish_information_key(information_shift);
       } else {
-        action = configure_flight(window, tables, preferences, options.recording_name, options.data_directory, renderer.output, *frame_colours, sound, quit_prompt, options.graphics);
+        action = configure_flight(window, tables, preferences, options.recording_name, options.data_directory, renderer.output, *frame_colours, sound, quit_prompt, options.graphics, ejected());
       }
       if(action == tfx::presentation::configuration_action::enrol) return flight_result::enrol;
       if(action == tfx::presentation::configuration_action::quit) break;

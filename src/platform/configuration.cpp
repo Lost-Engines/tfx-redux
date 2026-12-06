@@ -98,7 +98,7 @@ bool configure_graphics(window &window, resources::executable_tables const &tabl
 
 presentation::configuration_action configure_flight(window &window, resources::executable_tables const &tables,
     configuration::settings &preferences, std::string &recording_name, std::filesystem::path const &directory,
-    render::framebuffer const &background, render::palette const &colours, audio::runtime *const sound, bool const quit_prompt, configuration::graphics_settings *const graphics) {
+    render::framebuffer const &background, render::palette const &colours, audio::runtime *const sound, bool const quit_prompt, configuration::graphics_settings *const graphics, bool const pilot_ejected) {
   presentation::configuration_audio audio{
     .sound_available{sound && sound->sound_available()},
     .music_available{sound && sound->music_available()},
@@ -109,7 +109,7 @@ presentation::configuration_action configure_flight(window &window, resources::e
     .cd_enabled{sound && sound->cd_music_enabled()},
   };
   bool const saved_airspeed_thrust{graphics && graphics->airspeed_thrust};
-  presentation::configuration_menu menu{preferences, tables.configuration_widgets(), tables.interface_font(), recording_name, &audio, quit_prompt ? nullptr : graphics};
+  presentation::configuration_menu menu{preferences, tables.configuration_widgets(), tables.interface_font(), recording_name, &audio, quit_prompt ? nullptr : graphics, pilot_ejected};
   if(quit_prompt) menu.request_quit();
   auto palette{colours};
   for(unsigned int shade{0}; shade != 16; ++shade) {
@@ -195,7 +195,13 @@ presentation::configuration_action configure_flight(window &window, resources::e
     }
     auto image{background};
     menu.draw(image);
-    window.title(menu.page() == presentation::configuration_page::confirm_eject ? "TFX Redux — Eject" : menu.page() == presentation::configuration_page::confirm_quit ? "TFX Redux — Quit" : menu.page() == presentation::configuration_page::realism ? "TFX Redux — Realism" : "TFX Redux — Configuration");
+    if(menu.page() == presentation::configuration_page::confirm_eject) {
+      window.title(pilot_ejected ? "TFX Redux — End mission" : "TFX Redux — Eject");
+    } else if(menu.page() == presentation::configuration_page::confirm_quit) {
+      window.title("TFX Redux — Quit");
+    } else {
+      window.title(menu.page() == presentation::configuration_page::realism ? "TFX Redux — Realism" : "TFX Redux — Configuration");
+    }
     window.present(image.colourise(palette));
     glfwWaitEventsTimeout(.01);
   }

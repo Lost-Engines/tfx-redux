@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -112,6 +113,12 @@ int main() try {
   tfx::configuration::settings preferences;
   tfx::presentation::configuration_menu_assets assets{font_bytes};
   std::string recording;
+  for(bool const ejected : {false, true}) {
+    tfx::presentation::configuration_menu menu{preferences, assets, font, recording, nullptr, &state, ejected};
+    auto const buttons{menu.widgets()};
+    auto const action{std::ranges::find(buttons, tfx::presentation::configuration_item::eject, &tfx::presentation::configuration_button::item)};
+    require(action != buttons.end() && action->enabled && action->drawing.text == (ejected ? "END MISSION" : "EJECT"), "flight menu offers the wrong action for the pilot");
+  }
   tfx::presentation::configuration_menu flight_menu{preferences, assets, font, recording, nullptr, &state};
   using tfx::flight::control_source;
   flight_menu.click({227, 108}); // Military-spec
