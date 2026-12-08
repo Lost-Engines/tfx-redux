@@ -8,6 +8,8 @@ Use the nose of the rotating aircraft cursor to click arming controls. Click the
 
 Press **backtick** (the key to the left of **1**) to open the flight menu. With the default controls, **Escape** also opens it while you’re aboard. In **Simple**, **Realistic** or **Military-spec**, choose **Keyboard** or **Joystick**. Redux remembers the choice the next time you play. **Arcade** uses the mouse and restores your chosen controller when you leave Arcade. The arrow keys steer and Alt+left/right operates the rudder. With Joystick selected, Redux uses the first available stick and falls back to the keyboard while it is disconnected.
 
+Military-spec and Realistic accept manual rudder input below 205 m/s (about 398 knots true airspeed). At higher speeds the rudder returns to centre. Bank to turn at those speeds.
+
 **Ctrl+F1 is DOSBox's key mapper**, not a TFX menu. Its separate screen and key assignments belong to the emulator; see the [DOSBox manual](https://www.dosbox.com/DOSBoxManual.html). The native ports do not include that emulator screen.
 
 The saved `LANG` values are 1 English, 2 French, 3 German, 4 Italian and 5 Spanish. `--language=NAME` overrides the saved choice for this run.

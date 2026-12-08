@@ -27,6 +27,7 @@ struct aerodynamic_response_state {
 };
 struct aerodynamic_response_context {
   aerodynamic_basis basis{};
+  vec3f wind_ned{0, 0, 0};
   aerodynamic_inertia inertia{};
   aerodynamic_response_parameters parameters{};
   double seconds{.02};

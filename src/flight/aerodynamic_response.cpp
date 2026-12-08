@@ -43,9 +43,16 @@ void update_aerodynamic_response(aerodynamic_response_state &state, aerodynamic_
     motion.ground_velocity_body.x = projection(basis.forward);
     motion.ground_velocity_body.z = projection(basis.down);
     motion.ground_velocity_body.y = 0;
+    if(!context.landed) {
+      // Turn the nose and the air-relative velocity halfway toward each other.
+      // Correcting both by the full sideslip reverses it on the next tick.
+      double const crosswind{basis.right.dot(vec3d{context.wind_ned})};
+      motion.ground_velocity_body.y = (projection(basis.right) + crosswind) * .5;
+      motion.yaw_step_radians *= .5;
+    }
     motion.yaw_step_radians = static_cast<double>(speed * rudder_scale * p.rudder_effectiveness * seconds * context.rudder + motion.yaw_step_radians);
     if(low_speed_ground) motion.yaw_step_radians = static_cast<double>(speed / rolling_speed * p.rudder_effectiveness * rolling_rudder_scale * context.rudder);
-    for(unsigned int axis{0}; axis != 3; ++axis) motion.velocity_ned[axis] = static_cast<double>(static_cast<calculation>(basis.down[axis]) * motion.ground_velocity_body.z + static_cast<calculation>(basis.forward[axis]) * motion.ground_velocity_body.x);
+    for(unsigned int axis{0}; axis != 3; ++axis) motion.velocity_ned[axis] = basis.down[axis] * motion.ground_velocity_body.z + basis.forward[axis] * motion.ground_velocity_body.x + basis.right[axis] * motion.ground_velocity_body.y;
   }
   if(context.realistic && context.landed && speed < context.stall_metres_per_second) {
     motion.velocity_ned.z = 0;

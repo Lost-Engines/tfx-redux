@@ -57,7 +57,7 @@ int main(int const argc, char const *const argv[]) try {
     if(argc == 2) {
       for(auto const value : values) {
         uint64_t expected;
-        if(!(input >> expected) || value != expected) throw std::runtime_error{"native aerodynamic controls differ"};
+        if(!(input >> expected) || value != expected) throw std::runtime_error{"aerodynamic controls differ from the reference"};
       }
     } else {
       for(auto const value : values) std::cout << value << ' ';
@@ -66,7 +66,7 @@ int main(int const argc, char const *const argv[]) try {
     ++cases;
   }
   if(!cases) throw std::runtime_error{"no aerodynamic control cases"};
-  if(argc == 2) std::cout << cases << " native aerodynamic control fixtures agree\n";
+  if(argc == 2) std::cout << cases << " aerodynamic control fixtures agree\n";
   return EXIT_SUCCESS;
 } catch(std::exception const &error) {
   std::cerr << error.what() << '\n';

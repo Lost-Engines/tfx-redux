@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare complete advanced-model device/throttle/target input (0x9a104).
+"""Compare advanced flight input with DOS (0x9a104) and the Redux rudder corrections.
 
 Original startup and complete numerical handler execute. Only host mouse
 range/reset/acquisition and ordered afterburner-stop sound/model delivery are
@@ -22,6 +22,8 @@ im.intercept(0xa4edc,'Record ordered afterburner-stop sound request',lambda imag
 im.intercept(0xb52d4,'Record player afterburner SSD notification; delivery is separate',lambda image:(events.append(('model',image.cpu.reg_read(r.UC_X86_REG_EAX))),image.return_from()))
 bits=lambda value:struct.unpack('<Q',struct.pack('<d',value))[0]
 float_bits=lambda value:struct.unpack('<I',struct.pack('<f',value))[0]
+def number(word):
+    return struct.unpack('<d',struct.pack('<Q',word))[0]
 state_fields=[0x148a0,0x14788,0x14730,0x14898,0x140b8,0x148f0,0x142e8,0x14368,0x142e0]
 context_fields=[0x142c0,0x14700,0x148b8,0x148b0,0x148a8,0x14360,0x14848,0x13d28]
 cases=[]
@@ -47,9 +49,18 @@ for index,(row,line) in enumerate(zip(cases,output)):
     events.clear();im.call(0x9a104)
     assert not events or events==[('sound',8,10),('model',23)],events
     expected=[im.read(offset,'<Q')[0] for offset in state_fields]+[im.read(offset,'<Q')[0] for offset in (0x14348,0x8d40)]+[im.read(0x1493a,'<H')[0],im.read(0x133f8,'<I')[0]]+[im.read(offset,'<B')[0] for offset in (0x1496d,0x10bed,0x6c38)]+[int(bool(events))]
+    # Only the rudder differs. DOS supplies the signed key demand below its
+    # speed limit. Redux also centres it above the limit and applies it in mouse mode.
+    demand=number(expected[5])
+    limited=number(context[1]) >= 205
+    if limited:
+        demand=0 if source==2 or (source==0 and not (alt or ground)) else number(state[5])*.8
+    if (limited or not (left or right)) and abs(demand)<1/512:
+        demand=0
+    expected[2]=expected[5]=bits(demand)
     actual=list(map(int,line.split()));assert actual==expected,(index,source,[(i,x,y) for i,(x,y) in enumerate(zip(actual,expected)) if x!=y])
     stops+=bool(events)
     if index%67==0:fixtures.append(' '.join(map(str,row+expected)))
 if a.record:a.record.write_text('\n'.join(fixtures)+'\n')
 assert stops>50
-print(f'Aerodynamic input agrees in {len(cases)} complete original keyboard/joystick/mouse, throttle and autopilot-target updates, including {stops} afterburner stops; explicit device/output boundaries')
+print(f'{len(cases)} flight input updates passed against DOS and the Redux rudder rules, including {stops} afterburner stops')

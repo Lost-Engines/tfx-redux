@@ -36,6 +36,8 @@ aerodynamic_tick_events advance_aerodynamic_flight(aerodynamic_flight &state, da
       .terrain_wind_boost{context.terrain_wind_boost},
       .weather_wind_boost{context.weather_wind_boost},
     });
+  } else {
+    state.wind.velocity_ned = {0, 0, 0};
   }
   data.simulation_seconds = state.wind.simulation_seconds;
   update_aerodynamic_airdata(data, motion, {
@@ -272,6 +274,7 @@ aerodynamic_tick_events advance_aerodynamic_flight(aerodynamic_flight &state, da
   state.response.g_load = state.forces.g_load;
   update_aerodynamic_response(state.response, {
     .basis{data.basis},
+    .wind_ned{vec3f{state.wind.velocity_ned}},
     .inertia{inertia},
     .parameters{
       .wing_area{geometry.wing_area},

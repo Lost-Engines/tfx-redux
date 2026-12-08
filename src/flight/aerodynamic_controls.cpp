@@ -1,4 +1,6 @@
 #include "aerodynamic_controls.h"
+#include <algorithm>
+#include <cmath>
 
 namespace tfx::flight {
 namespace {
@@ -13,16 +15,16 @@ double constexpr target_altitude_step{3.048}, target_speed_step{.515}, minimum_t
 int constexpr mouse_pitch_dead_zone{52}, mouse_roll_dead_zone{112};
 unsigned int constexpr target_heading_step{182};
 
-void rudder_keys(aerodynamic_control_state &state, aerodynamic_control_context const &context, bool const decay) {
-  if(context.keys.left) {
-    state.keyboard_rudder = static_cast<double>(static_cast<calculation>(state.keyboard_rudder) - context.rudder_increment);
-    if(state.keyboard_rudder < -1) state.keyboard_rudder = -1;
-  } else if(context.keys.right) {
-    state.keyboard_rudder = static_cast<double>(static_cast<calculation>(state.keyboard_rudder) + context.rudder_increment);
-    if(state.keyboard_rudder > 1) state.keyboard_rudder = 1;
-  } else {
-    state.keyboard_rudder = decay ? static_cast<double>(static_cast<calculation>(state.keyboard_rudder) * rudder_retention) : 0;
+double rudder_demand(double const previous, aerodynamic_control_context const &context) {
+  if(context.source == control_source::keyboard && !context.alt && !context.low_speed_ground_contact) return 0;
+  if(context.metres_per_second < maximum_rudder_speed) {
+    if(context.keys.left) return std::max(-1.0, previous - context.rudder_increment);
+    if(context.keys.right) return std::min(1.0, previous + context.rudder_increment);
   }
+  if(context.source == control_source::mouse) return 0;
+  double const returning{previous * rudder_retention};
+  // Settle within one original controller unit so a released key reaches neutral.
+  return std::abs(returning) < joystick_scale ? 0 : returning;
 }
 int mouse_axis(int value, int const dead_zone) {
   if(value < dead_zone && value > - dead_zone) value = 0;
@@ -46,7 +48,6 @@ bool update_aerodynamic_controls(aerodynamic_control_state &state, aerodynamic_p
     }
     state.elevator = state.keyboard_elevator;
     if(!context.alt && !context.low_speed_ground_contact) {
-      state.keyboard_rudder = 0;
       if(context.keys.left) {
         state.keyboard_aileron = static_cast<double>(state.keyboard_aileron - (static_cast<calculation>(state.aileron_limit) + state.aileron) * context.roll_gain);
         if(state.keyboard_aileron < -state.aileron_limit) state.keyboard_aileron = -state.aileron_limit;
@@ -58,10 +59,8 @@ bool update_aerodynamic_controls(aerodynamic_control_state &state, aerodynamic_p
       }
     } else {
       state.keyboard_aileron = 0;
-      if(context.metres_per_second < maximum_rudder_speed) rudder_keys(state, context, true);
     }
     state.aileron = state.keyboard_aileron;
-    state.rudder = state.keyboard_rudder;
   } else if(context.source == control_source::mouse) {
     int const y{mouse_axis(context.mouse.y, mouse_pitch_dead_zone)};
     int const x{mouse_axis(context.mouse.x, mouse_roll_dead_zone)};
@@ -74,8 +73,6 @@ bool update_aerodynamic_controls(aerodynamic_control_state &state, aerodynamic_p
     state.aileron = static_cast<double>(static_cast<calculation>(x) * mouse_roll_scale);
     state.aileron = static_cast<double>(static_cast<calculation>(state.aileron) * state.aileron * state.aileron * state.aileron_limit);
     state.keyboard_aileron = 0;
-    if(context.metres_per_second < maximum_rudder_speed) rudder_keys(state, context, false);
-    // This native branch retains the actual rudder; it does not copy its key target.
   } else if(context.source == control_source::joystick) {
     calculation const y{static_cast<calculation>(context.joystick.y)};
     calculation const pitch{context.joystick.y > 0 ? (static_cast<calculation>(state.minimum_elevator) - context.elevator_trim) * y * joystick_scale * y * joystick_scale * context.joystick_gain : -(static_cast<calculation>(state.maximum_elevator) - context.elevator_trim) * y * joystick_scale * y * joystick_scale * -static_cast<calculation>(context.joystick_gain)};
@@ -86,13 +83,9 @@ bool update_aerodynamic_controls(aerodynamic_control_state &state, aerodynamic_p
     if(state.aileron < -state.aileron_limit) state.aileron = -state.aileron_limit;
     state.keyboard_elevator = state.elevator;
     state.keyboard_aileron = state.aileron;
-    if(context.metres_per_second < maximum_rudder_speed && (context.keys.left || context.keys.right)) {
-      rudder_keys(state, context, true);
-    } else {
-      state.keyboard_rudder = static_cast<double>(static_cast<calculation>(state.keyboard_rudder) * rudder_retention);
-    }
-    state.rudder = state.keyboard_rudder;
   }
+  state.keyboard_rudder = rudder_demand(state.keyboard_rudder, context);
+  state.rudder = state.keyboard_rudder;
   bool stopped{false};
   bool const running{powerplant.engine_factor.x != 0 || powerplant.engine_factor.y != 0};
   if(!state.autopilot.enabled && (context.decelerate || !running)) {
