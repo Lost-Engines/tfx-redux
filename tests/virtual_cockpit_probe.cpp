@@ -32,6 +32,23 @@ int main(int argc, char const *const argv[]) try {
   }
   tfx::render::software_renderer reference{tables};
   tfx::render::software_renderer fast{tables};
+  {
+    // In DOS the queued F10 view can overwrite the ejection model set by entry
+    // 11. Even a final interior frame must leave the departing airframe intact.
+    tfx::world::scene scene{environment, assets};
+    vec3d position{setup.start.position};
+    position.y = -100;
+    auto const aircraft{scene.create_actor("f_117a", position, {0, 0, 0}, true)};
+    auto const camera{tfx::render::inspection_camera(position - vec3d{0, 0, 20}, 0, 0)};
+    scene.actor_event(aircraft, 11);
+    for(unsigned int const entry : {19u, 20u}) {
+      scene.set_player_rendering(aircraft, position, {0, 0, 0}, tfx::world::animation_policy::frozen, {}, entry);
+      scene.draw(fast, camera, 1);
+      auto const draws{scene.actor_event(aircraft, 1).draws};
+      require(std::ranges::any_of(draws, [](auto const &draw){return draw.slot == 0 && draw.part.name == "f17_eje";}),
+        "the cockpit camera replaced the F-117 ejection model");
+    }
+  }
   // Compare optimized and general painters, including remap-to-transparent,
   // opaque black overlays, clipping, odd sizes and optional write coverage.
   std::vector<uint8_t> texture(256 * 192);

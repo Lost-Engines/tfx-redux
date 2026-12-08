@@ -2492,6 +2492,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     if(!inspect && !paused && !result_evaluated) update_refuelling();
     auto const aircraft_rotation{tfx::render::continuous_basis(player_render_basis)};
     int16_t const requested_offset_y{cockpit_position.value().y};
+    std::optional<tfx::cockpit::cockpit_artwork> artwork;
     if(!inspect && !designator_view) {
       if(!tables.instruments().viewports[view_index()].panel.empty()) cockpit_position.move_to(cockpit_frame.clamp(view_index(), cockpit_position.value()));
       views.offset(cockpit_position.value());
@@ -2501,9 +2502,14 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(!paused) {
         if(auto const movement{view_motion.last_pose().ground_motion}) ground_phase.advance(*movement);
       }
-      bool const integer_model{view_motion.last_pose().model_source == tfx::cockpit::player_model_source::integer};
+      auto const &pose{view_motion.last_pose()};
+      if(player_visual == aircraft_visual) artwork = pose.visible_cockpit(player.aircraft, context.refuel_phase);
+      bool const integer_model{pose.model_source == tfx::cockpit::player_model_source::integer};
       auto const model_position{integer_model ? vec3d{context.position} : vec3d{context.position_q8} / tfx::actors::position_unit};
-      scene.set_player_rendering(player_visual, model_position, context.angles, integer_model ? tfx::world::animation_policy::when_visible : tfx::world::animation_policy::frozen, mat3d{aircraft_rotation});
+      auto const cockpit_entry{artwork.transform([&](auto model){return std::to_underlying(model) + context.refuel_phase;})};
+      scene.set_player_rendering(player_visual, model_position, context.angles, integer_model ? tfx::world::animation_policy::when_visible : tfx::world::animation_policy::frozen, mat3d{aircraft_rotation}, cockpit_entry);
+      scene.show_actor(player_visual, pose.player_model_entry.has_value());
+      if(!artwork && pose.player_model_entry) scene.actor_event(player_visual, *pose.player_model_entry);
     } else {
       scene.show_actor(player_visual, false);
       scene.set_player_rendering(player_visual, vec3d{player.position}, player.angles, tfx::world::animation_policy::frozen);
@@ -2535,18 +2541,12 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     if(!inspect) options.ground_reference = vec3<int32_t>{view_motion.value().ground_reference};
     auto const projection_origin{cockpit_frame.projection_origin(view_index(), cockpit_position.value())};
     auto view{inspect ? tfx::render::inspection_camera(position, heading, pitch) : designator_view ? tfx::cockpit::designator_display_camera(designator, projection_origin) : view_motion.display_camera(projection_origin)};
-    std::optional<tfx::cockpit::cockpit_artwork> artwork;
     if(!inspect && !designator_view) {
       auto const context{camera_context()};
       external_orbit.select(views.value().current);
       view = external_orbit.apply(view, context, view_motion.value().last_missile);
       if(!arcade_mode && simple_controls.source != tfx::flight::control_source::mouse
           && tfx::cockpit::mouse_look::supports(views.value().current)) view = cockpit_look.apply(view);
-      auto const &pose{view_motion.last_pose()};
-      if(player_visual == aircraft_visual) artwork = pose.visible_cockpit(player.aircraft, context.refuel_phase);
-      auto const entry{artwork ? std::to_underlying(*artwork) + context.refuel_phase : pose.player_model_entry};
-      scene.show_actor(player_visual, entry.has_value());
-      if(entry) scene.actor_event(player_visual, *entry);
     }
 #ifndef NDEBUG
     if(capture) {

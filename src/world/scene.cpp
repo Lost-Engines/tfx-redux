@@ -360,13 +360,14 @@ bool scene::animate_player_model(scene_handle const handle) {
   auto &actor{actors.at(handle.value)};
   return advance_instance(actor.state, actor.position);
 }
-void scene::set_player_rendering(scene_handle const handle, vec3d const &position, vec3<math::angle> const &angles, animation_policy const policy, std::optional<mat3d> display_basis) {
+void scene::set_player_rendering(scene_handle const handle, vec3d const &position, vec3<math::angle> const &angles, animation_policy const policy, std::optional<mat3d> display_basis, std::optional<unsigned int> const cockpit_entry) {
   player_model.emplace(player_rendering{
     .handle{handle},
     .position{vec3d{position}},
     .angles{vec3<math::angle>{angles}},
     .animation{policy},
     .display_basis{std::move(display_basis)},
+    .cockpit_entry{cockpit_entry},
   });
 }
 
@@ -756,7 +757,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
   auto const layer{select_terrain_layer(upper_terrain && terrain.lighting.cloud_layer, terrain.lighting.layer_y, terrain.lighting.layer_offset_y, camera_anchor_y.value_or(static_cast<int32_t>(std::floor(view.position.y))))};
   auto const &grid{layer.upper ? *upper_terrain : terrain};
   auto &states{layer.upper ? upper_instances : instances};
-  auto const submit{[&](moving_instance &actor, vec3d const &position, vec3<math::angle> const &angles, animation_policy const policy = animation_policy::when_visible, std::optional<mat3d> const &display_basis = {}){
+  auto const submit{[&](moving_instance &actor, vec3d const &position, vec3<math::angle> const &angles, animation_policy const policy = animation_policy::when_visible, std::optional<mat3d> const &display_basis = {}, std::optional<unsigned int> const cockpit_entry = {}){
     if(!native && !visible(position, std::max(256, static_cast<int>(actor.state.bounding_radius())))) return;
     auto const rotation{native ? math::rotation(angles) : (display_basis ? mat3d{*display_basis} : render::continuous_rotation(angles))};
     // Native moving SSD effect placement retains quarter-turn zero; its full
@@ -775,8 +776,11 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
       }},
       .request_output{requests},
     };
-    render::preview_state actor_frame{actor.state, render_paused};
-    if(render_paused && actor.preview_entry) actor_frame->execute(*actor.preview_entry, {.status{terrain.lighting.status}});
+    // The cockpit and fuselage share model slot zero. Drawing the interior on
+    // the live aircraft can overwrite the exterior selected by its ejection animation.
+    render::preview_state actor_frame{actor.state, render_paused || cockpit_entry.has_value()};
+    if(cockpit_entry) actor_frame->execute(*cockpit_entry, {.status{terrain.lighting.status}});
+    else if(render_paused && actor.preview_entry) actor_frame->execute(*actor.preview_entry, {.status{terrain.lighting.status}});
     auto const output{actor_frame->execute(1, context)};
     for(auto const &draw : output.draws) {
       bool const shadow{draw.kind == part_draw_kind::ground_shadow};
@@ -832,7 +836,7 @@ scene_events scene::draw(render::software_renderer &renderer, render::camera con
   // aircraft before A26CC queues the sky, independently of their constructors.
   if(pass == scene_pass::primary && player_model) {
     auto &actor{actors.at(player_model->handle.value)};
-    if(actor.visible) submit(actor, player_model->position, player_model->angles, player_model->animation, player_model->display_basis);
+    if(actor.visible) submit(actor, player_model->position, player_model->angles, player_model->animation, player_model->display_basis, player_model->cockpit_entry);
   }
   submit_queued(submission_phase::before_sky);
   // Native sky models enter the bounded queue before world/actor models.
