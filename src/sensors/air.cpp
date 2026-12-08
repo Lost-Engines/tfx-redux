@@ -75,16 +75,17 @@ air_scan_report air_contacts::update(vec3<int32_t> const &player, std::span<air_
 void air_contacts::next() {
   // 0x828b0: with no previous cursor the search starts at zero, otherwise immediately after the old slot.
   bool const initial{cursor == -1};
-  unsigned int const start{initial ? 0u : static_cast<unsigned int>(cursor)};
-  unsigned int index{initial ? 0u : (start + 1) % contact_capacity};
-  while(!slots[index] && index != start) index = (index + 1) % contact_capacity;
-  if(slots[index]) {
-    selected = slots[index];
-    cursor = static_cast<int16_t>(index);
-  } else {
-    cursor = -1;
-    if(!initial) selected.reset();
+  unsigned int index{initial ? 0u : (static_cast<unsigned int>(cursor) + 1) % contact_capacity};
+  for(unsigned int visited{0}; visited < contact_capacity; ++visited) {
+    if(slots[index]) {
+      selected = slots[index];
+      cursor = static_cast<int16_t>(index);
+      return;
+    }
+    index = (index + 1) % contact_capacity;
   }
+  cursor = -1;
+  if(!initial) selected.reset();
 }
 
 unsigned int air_contacts::count() const {
