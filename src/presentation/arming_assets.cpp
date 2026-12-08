@@ -34,7 +34,7 @@ arming_action action(unsigned int const file) {
 } // anonymous namespace
 
 bool arming_region::contains(vec2<int16_t> const &point) const {
-  return point.x > minimum.x && point.x < maximum.x && point.y > minimum.y && point.y < maximum.y;
+  return point.x >= minimum.x && point.x <= maximum.x && point.y >= minimum.y && point.y <= maximum.y;
 }
 arming_assets::arming_assets(std::span<uint8_t const> const executable) {
   resources::binary_view const source{executable};

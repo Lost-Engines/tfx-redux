@@ -54,14 +54,14 @@ arming_result arm_mission(window &window, resources::archive const &game, resour
   window.title("TFX Redux — Arming");
   window.present_frame(screen.image(), screen.colours());
   double next_frame{glfwGetTime()};
-  std::optional<vec2<int16_t>> previous_pointer;
+  vec2d position{100, 75};
   std::optional<vec2<int32_t>> previous_coordinates;
   while(window.poll()) {
     screen.resize(window.resolution());
     double const now{glfwGetTime()};
     if(!window.focused()) {
       next_frame = now;
-      previous_pointer.reset();
+      position = {100, 75};
       previous_coordinates.reset();
       if(glfwRawMouseMotionSupported()) glfwSetInputMode(host, GLFW_RAW_MOUSE_MOTION, GLFW_FALSE);
       glfwSetInputMode(host, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
@@ -76,15 +76,13 @@ arming_result arm_mission(window &window, resources::archive const &game, resour
     bool const rotating{screen.rotating()};
     auto const coordinates{window.cursor_coordinates()};
     bool const inside{coordinates && coordinates->x >= 0 && coordinates->x < render::screen_width && coordinates->y >= 0 && coordinates->y < render::screen_height};
-    auto const pointer{inside ? std::optional{vec2<int16_t>{*coordinates}} : std::nullopt};
-    auto const position{pointer ? vec2<int16_t>{*pointer} : previous_pointer ? vec2<int16_t>{*previous_pointer} : vec2<int16_t>{100, 75}};
+    if(inside) position = *coordinates;
     // Quantise positions rather than individual deltas so slow movement still
     // accumulates a full game pixel at high window scales. Disabled cursor
     // coordinates remain unbounded, allowing repeated full rotations.
     auto const logical{coordinates ? std::optional{vec2<int32_t>{*coordinates}} : std::nullopt};
     auto const movement{logical && previous_coordinates ? vec2<int16_t>{*logical - *previous_coordinates} : vec2<int16_t>{0, 0}};
     previous_coordinates = logical;
-    previous_pointer = pointer;
     uint8_t const buttons{static_cast<uint8_t>(coordinates && (inside || rotating) ? (glfwGetMouseButton(host, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS ? 1 : 0) | (glfwGetMouseButton(host, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS ? 2 : 0) : 0)};
     bool const finished{screen.advance(position, movement, buttons)};
     int const cursor_mode{screen.rotating() ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_HIDDEN};

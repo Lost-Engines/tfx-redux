@@ -25,7 +25,7 @@ int main(int const argc, char const *const argv[]) try {
     int dy{0};
     unsigned int buttons{0};
     while(std::cin >> x >> y >> dx >> dy >> buttons) {
-      if(screen.advance({static_cast<int16_t>(x), static_cast<int16_t>(y)}, {static_cast<int16_t>(dx), static_cast<int16_t>(dy)}, static_cast<uint8_t>(buttons))) throw std::runtime_error{"notice dismissal activated DONE"};
+      if(screen.advance({static_cast<double>(x), static_cast<double>(y)}, {static_cast<int16_t>(dx), static_cast<int16_t>(dy)}, static_cast<uint8_t>(buttons))) throw std::runtime_error{"notice dismissal activated DONE"};
       output();
     }
   } else if(std::string_view{argv[2]} == "fades") {
@@ -79,7 +79,7 @@ int main(int const argc, char const *const argv[]) try {
       tfx::presentation::arming_screen screen{game, tables, inventory, aircraft, 0};
       for(unsigned int frame{0}; frame != 120; ++frame) screen.advance({210, 190}, {0, 0}, 0);
       if(std::string_view{argv[2]} == "flow") {
-        auto const move{[&](vec2<int16_t> const &point, uint8_t const buttons = 0){screen.advance(point, {0, 0}, buttons);}};
+        auto const move{[&](vec2<int16_t> const &point, uint8_t const buttons = 0){screen.advance(vec2d{point}, {0, 0}, buttons);}};
         if(plane == 1) {
           move({308, 86}, 1);
           move({308, 86}, 1);
@@ -96,7 +96,7 @@ int main(int const argc, char const *const argv[]) try {
         move(mount);
         screen.press(1);
         bool finished{false};
-        for(unsigned int frame{0}; frame != 45 && !finished; ++frame) finished = screen.advance(mount, {0, 0}, 0);
+        for(unsigned int frame{0}; frame != 45 && !finished; ++frame) finished = screen.advance(vec2d{mount}, {0, 0}, 0);
         if(!finished) throw std::runtime_error{"arming did not finish after Escape and fade"};
         unsigned int const weapon{plane == 1 ? 8u : 1u};
         unsigned int const slot{plane == 1 ? 3u : 1u};

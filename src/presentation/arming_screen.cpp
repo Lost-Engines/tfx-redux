@@ -28,15 +28,12 @@ arming_screen::arming_screen(resources::archive const &game, resources::executab
   draw({100, 75}, {0, 0}, 0);
   draw({100, 75}, {0, 0}, 0);
 }
-void arming_screen::draw(vec2<int16_t> const &position, vec2<int16_t> const &movement, uint8_t const buttons) {
+void arming_screen::draw(vec2d const &pointer, vec2<int16_t> const &movement, uint8_t const buttons) {
+  vec2<int16_t> const position{pointer};
   // Native 8B591 handles right-click cancellation before drawing the callback.
   bool const dismiss_notice{controls.state().mode == arming_mode::mission_incomplete && (buttons & 2)};
   if(dismiss_notice) controls.cancel();
-  std::optional<unsigned int> picked;
   auto const mode{controls.state().mode};
-  if(mode == arming_mode::placing || mode == arming_mode::clearing) {
-    picked = preview.pick_cursor(position, controls.state());
-  }
   renderer.output = background.image;
   bool const expanded{resolution != vec2<int>{render::screen_width, render::screen_height}};
   if(expanded) {
@@ -46,6 +43,7 @@ void arming_screen::draw(vec2<int16_t> const &position, vec2<int16_t> const &mov
   } else {
     preview.draw_models(renderer, controls.state(), inventory, controls.previews());
   }
+  auto const picked{mode == arming_mode::placing || mode == arming_mode::clearing ? preview.pick_cursor(position) : std::nullopt};
   previous_drag = draw_arming_widgets(renderer, tables.arming_art(), controls.state(), inventory, tables.weapons, profile, previous_drag).drag;
   if(mode == arming_mode::mission_incomplete) draw_arming_mission_incomplete(renderer, tables.arming_art());
   if(mode == arming_mode::unavailable) draw_arming_unavailable(renderer, tables.arming_art());
@@ -71,7 +69,7 @@ void arming_screen::draw(vec2<int16_t> const &position, vec2<int16_t> const &mov
   }
   if(expanded) render::composite_interface(detail_renderer.output, renderer.output);
   // The 3D cursor belongs above both the preview and its overlaid UI labels.
-  if(mode != arming_mode::mission_incomplete && mode != arming_mode::confirm_return) preview.draw_cursor(expanded ? detail_renderer : renderer, controls.state(), position);
+  if(mode != arming_mode::mission_incomplete && mode != arming_mode::confirm_return) preview.draw_cursor(expanded ? detail_renderer : renderer, controls.state(), pointer, picked.has_value());
   if(expanded) composed = detail_renderer.output;
 }
 void arming_screen::press(uint8_t const scan) {
@@ -80,7 +78,7 @@ void arming_screen::press(uint8_t const scan) {
 bool arming_screen::rotating() const {
   return controls.state().mode == arming_mode::rotating;
 }
-bool arming_screen::advance(vec2<int16_t> const &position, vec2<int16_t> const &movement, uint8_t const buttons) {
+bool arming_screen::advance(vec2d const &pointer, vec2<int16_t> const &movement, uint8_t const buttons) {
   if(entering) {
     if(fade_level < 40) {
       ++fade_level;
@@ -96,7 +94,7 @@ bool arming_screen::advance(vec2<int16_t> const &position, vec2<int16_t> const &
   }
   controls.press(std::exchange(key, 0));
   preview.advance();
-  draw(position, movement, buttons);
+  draw(pointer, movement, buttons);
   if(controls.state().mode == arming_mode::complete || cancelled()) leaving = true;
   return false;
 }

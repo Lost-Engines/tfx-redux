@@ -113,6 +113,9 @@ void arming_controller::advance(vec2<int16_t> const &position, vec2<int16_t> con
     cancel();
     return;
   }
+  auto const region{click ? hit(position) : std::nullopt};
+  if((current.mode == arming_mode::placing || current.mode == arming_mode::clearing) && region
+      && region->action != arming_action::rotate && region->action != arming_action::idle) cancel();
   switch(current.mode) {
   case arming_mode::rotating:
     current.angles += vec2<math::angle>{static_cast<math::angle>(movement.y * 16), static_cast<math::angle>(movement.x * 16)};
@@ -138,8 +141,7 @@ void arming_controller::advance(vec2<int16_t> const &position, vec2<int16_t> con
   }
   current.selected.reset();
   current.pulse += 8;
-  if(!click) return;
-  auto const region{hit(position)};
+
   if(!region) return;
   switch(region->action) {
   case arming_action::rotate:

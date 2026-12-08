@@ -24,7 +24,7 @@ private:
   bool entering{true};
   bool leaving{false};
   uint8_t key{0};
-  void draw(vec2<int16_t> const &position, vec2<int16_t> const &movement, uint8_t buttons);
+  void draw(vec2d const &pointer, vec2<int16_t> const &movement, uint8_t buttons);
 
 public:
   arming_screen(resources::archive const &game, resources::executable_tables const &tables, weapons::armament &inventory,
@@ -32,7 +32,7 @@ public:
   void press(uint8_t scan);
   bool rotating() const;
   bool cancelled() const;
-  bool advance(vec2<int16_t> const &position, vec2<int16_t> const &movement, uint8_t buttons);
+  bool advance(vec2d const &pointer, vec2<int16_t> const &movement, uint8_t buttons);
   void resize(vec2<int> const &size);
   render::framebuffer const &image() const;
   render::palette colours() const;

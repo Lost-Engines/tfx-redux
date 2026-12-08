@@ -16,6 +16,10 @@ vec2d constexpr projection_origin{105, 75};
 vec3d constexpr aircraft_position{0, 1, 160};
 int32_t constexpr aircraft_distance{1200};
 
+bool inside_preview(vec2<int16_t> const &p) {
+  return p.x >= viewport_minimum.x && p.x <= viewport_maximum.x && p.y >= viewport_minimum.y && p.y <= viewport_maximum.y;
+}
+
 template<typename Draw> void clipped(render::software_renderer &renderer, Draw const &draw) {
   auto const previous{renderer.output};
   draw();
@@ -46,7 +50,8 @@ arming_preview::arming_preview(resources::archive const &game, resources::execut
     aircraft{resources.object(tables.arming_art().preview_names.at(std::to_underlying(selected) - 1))},
   miniature{resources.object(tables.arming_art().preview_names.at(std::to_underlying(selected) - 1))},
     assets{tables.arming_art()},
-    definitions{tables.weapons} {
+    definitions{tables.weapons},
+    mount_mask{tables} {
   // The original arming startup issues event 5 after fading in. F-117/F-22 use it to open the bays.
 }
 void arming_preview::start() {
@@ -68,20 +73,25 @@ std::optional<unsigned int> arming_preview::pick(vec3<int16_t> const &previous, 
   })};
   return result.zone >= 0 && result.zone < static_cast<int>(flight::store_slots) ? std::optional{static_cast<unsigned int>(result.zone)} : std::nullopt;
 }
-vec3<int16_t> arming_preview::cursor_point(vec2<int16_t> const &position, arming_state const &state) {
-  auto const view{aircraft_view(state)};
-  auto const ray{view.forward + view.right * ((position.x - view.projection_origin.x) / view.focal_distance) + view.down * ((position.y - view.projection_origin.y) / view.focal_distance)};
-  double constexpr mount_plane{130};
-  double const distance{std::abs(ray.y) > 1e-9 ? (mount_plane - view.position.y) / ray.y : aircraft_distance};
-  auto const point{view.position + ray * std::clamp(distance, 16.0, aircraft_distance * 4.0)};
-  return vec3<int16_t>{point};
-}
-std::optional<unsigned int> arming_preview::pick_cursor(vec2<int16_t> const &position, arming_state const &state) {
-  auto const view{aircraft_view(state)};
-  auto const ray{view.forward + view.right * ((position.x - view.projection_origin.x) / view.focal_distance) + view.down * ((position.y - view.projection_origin.y) / view.focal_distance)};
-  // Intersect the displayed aircraft's authored mount volumes along the actual
-  // cursor ray. Sweeping a previous mouse sample made picks depend on motion.
-  return pick(vec3<int16_t>{view.position + ray * 16.0}, vec3<int16_t>{view.position + ray * (aircraft_distance * 4.0)});
+std::optional<unsigned int> arming_preview::pick_cursor(vec2<int16_t> const &position) const {
+  if(!inside_preview(position)) return {};
+  // The mask uses the 320x200 interface coordinate system at every resolution.
+  int constexpr radius{6};
+  int nearest{radius * radius + 1};
+  std::optional<unsigned int> slot;
+  for(int y{std::max<int>(viewport_minimum.y, position.y - radius)}; y <= std::min<int>(viewport_maximum.y, position.y + radius); ++y) {
+    for(int x{std::max<int>(viewport_minimum.x, position.x - radius)}; x <= std::min<int>(viewport_maximum.x, position.x + radius); ++x) {
+      int const dx{x - position.x}, dy{y - position.y};
+      int const distance{dx * dx + dy * dy};
+      if(distance >= nearest) continue;
+      auto const id{mount_mask.output.pixels[static_cast<size_t>(y * render::screen_width + x)]};
+      if(id) {
+        nearest = distance;
+        slot = id - 1u;
+      }
+    }
+  }
+  return slot;
 }
 void arming_preview::advance() {
   // Arming explicitly holds native AAC90 at one: these streams advance per model draw.
@@ -92,7 +102,7 @@ uint8_t arming_preview::bay_position() const {
 }
 void arming_preview::shape(render::software_renderer &renderer, models::shape const &program, render::camera const &view,
   vec3<int32_t> const &origin, vec3<math::angle> const &angles, std::span<uint8_t const> const parameters,
-  std::span<models::shape const *const> const attachments) {
+  std::span<models::shape const *const> const attachments, bool const anchor_nose) {
   auto raster_view{view};
   if(renderer.output.size != vec2<int>{render::screen_width, render::screen_height}) {
     render::interface_layout const layout{renderer.output.size};
@@ -124,22 +134,38 @@ void arming_preview::shape(render::software_renderer &renderer, models::shape co
     return render::model_facing(vertices, view, purpose);
   };
   auto const geometry{models::interpret(program, context)};
+  if(anchor_nose) {
+    // The arming cursor rolls around its length. Follow the leading vertex of
+    // the projected silhouette so its nose stays at the pointer on every frame.
+    auto tip{raster_view.projection_origin};
+    for(auto const &primitive : geometry.primitives) {
+      for(auto const &vertex : primitive.vertices) {
+        if(vertex.position.z <= raster_view.near_distance * vertex.projection_scale) continue;
+        auto const point{raster_view.project(vertex.position, vertex.projection_scale)};
+        if(point.x - point.y > tip.x - tip.y) tip = point;
+      }
+    }
+    raster_view.projection_origin += raster_view.projection_origin - tip;
+  }
+  auto mask_view{view};
+  mask_view.projection = raster_view.projection;
+  bool const picking{!attachments.empty() && std::ranges::contains(selectable, true)};
   for(auto const &primitive : geometry.primitives) {
-    std::vector<models::model_vertex> vertices;
-    vertices.reserve(primitive.vertices.size());
-    for(auto const &vertex : primitive.vertices) {
-      vertices.push_back({
-        .position{vec3d{vertex.position}},
-        .uv{vec2d{vertex.uv}},
-        .shade{vertex.shade},
-        .projection_scale{vertex.projection_scale},
-      });
+    if(picking) {
+      // Replay the same paint order with a slot ID as the ink. The fuselage
+      // and ineligible stores cover hidden mounts just as they do on screen.
+      auto ink{primitive};
+      ink.colour = ink.attachment_slot && selectable[*ink.attachment_slot] ? *ink.attachment_slot + 1 : 0;
+      ink.mode = -1;
+      ink.texture.reset();
+      for(auto &vertex : ink.vertices) vertex.shade = -1;
+      mount_mask.primitive(ink, ink.vertices, mask_view, {});
     }
     uint8_t colour_row{render::distance_colour_row(origin.z)};
     if(primitive.palette == models::palette_source::fixed) {
       colour_row = 0;
     } else if(primitive.palette == models::palette_source::face_depth) colour_row = render::distance_colour_row(static_cast<int32_t>(primitive.palette_depth) * 65536);
-    renderer.primitive(primitive, vertices, raster_view, primitive.texture ? resources.texture(*primitive.texture) : std::span<uint8_t const>{}, primitive.palette == models::palette_source::direct ? nullptr : &resources.model_colours(colour_row));
+    renderer.primitive(primitive, primitive.vertices, raster_view, primitive.texture ? resources.texture(*primitive.texture) : std::span<uint8_t const>{}, primitive.palette == models::palette_source::direct ? nullptr : &resources.model_colours(colour_row));
   }
 }
 void arming_preview::object(render::software_renderer &renderer, world::instance &actor, render::camera const &view,
@@ -152,13 +178,16 @@ void arming_preview::object(render::software_renderer &renderer, world::instance
     // from body rotation. Rotating the F-117/F-22 offsets swung the cursor off
     // its intended centre as the little aircraft turned.
     auto const placement{world::place_model_part(projection, assembly, vec3<int16_t>{draw.anchor}, 0, draw.placement, actor.bounding_radius())};
-    shape(renderer, resources.shape(part.name), view, render::scale_model_cache(placement.camera_origin, part.rotation_mode), world::model_orientation(angles, part), part.parameters, attachments);
+    shape(renderer, resources.shape(part.name), view, render::scale_model_cache(placement.camera_origin, part.rotation_mode), world::model_orientation(angles, part), part.parameters, attachments, &actor == &miniature);
   }
 }
 void arming_preview::draw_models(render::software_renderer &renderer, arming_state const &state, weapons::armament const &inventory, std::span<bool const> const previews) {
   std::array<models::shape const *, flight::store_slots> attachments{};
+  mount_mask.output.pixels.fill(0);
   for(unsigned int slot{0}; slot != attachments.size(); ++slot) {
     auto const &store{inventory.pylons[slot]};
+    selectable[slot] = (state.mode == arming_mode::placing && previews[slot])
+      || (state.mode == arming_mode::clearing && store.visible && store.weapon != weapons::empty_pylon);
     if(previews[slot]) {
       attachments[slot] = &resources.shape(assets.empty_model);
     } else if(store.visible && store.weapon != weapons::empty_pylon) attachments[slot] = &resources.shape(definitions[store.weapon].carried);
@@ -175,19 +204,27 @@ void arming_preview::draw_models(render::software_renderer &renderer, arming_sta
     shape(renderer, resources.shape(definitions[weapon].carried), thumbnail, thumbnail.projector().camera_fixed({0, 0, 0}), {0, 0, thumbnail_rotation}, {});
   }
 }
-void arming_preview::draw_cursor(render::software_renderer &renderer, arming_state const &state, vec2<int16_t> const &pointer) {
-  if(state.mode == arming_mode::placing && state.selected) {
-    auto const weapon{std::to_underlying(*state.selected)};
-    auto const view{aircraft_view(state)};
+void arming_preview::draw_cursor(render::software_renderer &renderer, arming_state const &state, vec2d const &pointer, bool const over_mount) {
+  bool const carrying{state.mode == arming_mode::placing || state.mode == arming_mode::clearing};
+  if(carrying && inside_preview(vec2<int16_t>{pointer})) {
+    auto view{aircraft_view(state)};
+    auto const weapon{state.selected ? std::to_underlying(*state.selected) : 0u};
+    auto const &model{state.selected ? definitions[weapon].carried : assets.empty_model};
+    auto const roll{state.selected ? weapon_rotations[weapon] : math::angle{0}};
+    view.projection_origin = vec2d{pointer};
     clipped(renderer, [&]{
-      shape(renderer, resources.shape(definitions[weapon].carried), view, view.projector().camera_fixed(vec3<int32_t>{cursor_point(pointer, state)} * 65536), {0, 0, weapon_rotations[weapon]}, {});
+      shape(renderer, resources.shape(model), view, {0, 0, aircraft_distance * 65536}, {0, 0, roll}, {});
+      render::interface_layout const layout{renderer.output.size};
+      auto const centre{layout.project(vec2d{pointer})};
+      int const width{std::max(1, static_cast<int>(std::lround(layout.scale * .5)))};
+      auto const cross{[&](double const arm, uint8_t const colour, int const stroke){
+        renderer.line(centre - vec2d{arm, 0}, centre + vec2d{arm, 0}, colour, stroke);
+        renderer.line(centre - vec2d{0, arm}, centre + vec2d{0, arm}, colour, stroke);
+      }};
+      cross(3 * layout.scale, 0, width + 2);
+      cross(2 * layout.scale, over_mount ? 15 : 1, width);
     });
-  } else if(state.mode == arming_mode::clearing) {
-    auto const view{aircraft_view(state)};
-    clipped(renderer, [&]{
-      shape(renderer, resources.shape(assets.empty_model), view, view.projector().camera_fixed(vec3<int32_t>{cursor_point(pointer, state)} * 65536), {0, 0, 0}, {});
-    });
-  } else if(state.mode == arming_mode::idle) {
+  } else if(state.mode == arming_mode::idle || carrying) {
     auto const miniature_view{render::orbit_camera({0, 0x4000, 0x2000}, 8000, vec2d{pointer})};
     object(renderer, miniature, miniature_view, {0, 0, 0}, {0, 0, static_cast<math::angle>(state.pulse << 8)});
   }

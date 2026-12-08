@@ -2,8 +2,7 @@
 """Check Redux arming with real input on a private display and disposable install.
 
 GDB observes weapon placement and inventory only; it never changes game state.
-Requires Xvfb, xdotool and GDB. The arming probe supplies picks from the original
-mount volumes, and checks all three aircraft before the window test begins.
+Requires Xvfb, xdotool and GDB. The arming probe locates the rendered mounts, and checks all three aircraft before the window test begins.
 """
 import argparse
 import json

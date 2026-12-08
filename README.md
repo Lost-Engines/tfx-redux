@@ -23,7 +23,7 @@ Redux prepares the game files on first launch, then opens pilot enrolment. You c
 - **A sharp, glowing HUD.** Smooth lines and lettering stay clear at high resolutions. In the virtual cockpit, the display sits on the HUD glass as you look around.
 - **Optional FLIR HUD.** Press **Alt+F** to toggle the infrared tint on the HUD glass in the fixed or virtual cockpit, day or night. Each flight starts with clear glass.
 - **Free external cameras.** Orbit aircraft, missiles and targets with the mouse and move closer or farther away with the wheel. The laser designator also supports mouse aiming and wheel zoom.
-- **Easier weapon loading.** Inspect and rotate a full-resolution aircraft, then click its pylons to place weapons. Leaving the arming screen no longer launches you straight into a mission by accident.
+- **Easier weapon loading.** Inspect and rotate a full-resolution aircraft. Point the aircraft cursor’s nose at menu buttons and click near a highlighted pylon to fit a store. Leaving the arming screen no longer launches you straight into a mission by accident.
 - **Two ways to aim the Maverick.** Mark a spot through the HUD and press fire again to launch, or aim through the zoomable laser designator.
 - Missile strikes on your aircraft produce a visible explosion at the point of impact.
 - **Revised fuel consumption and tank capacity.** Each aircraft’s internal fuel load and engine consumption are based on published figures. The Eurofighter’s wing tanks carry 1,600 kg of fuel between them and weigh about 340 kg empty. [Fuel figures and sources](docs/fuel.md)
