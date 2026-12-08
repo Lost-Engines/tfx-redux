@@ -118,6 +118,7 @@ public:
   session_status status{session_status::normal};
   explicit progress(setup const &source);
   void reset();
+  void advance_target_cursor();
   void begin_contact_explosion();
   player_loss_effects observe_player_loss(player_loss_context const &context);
   loss_effects record_air_loss(bool enemy_pool, int16_t type, bool player_owned, bool authorised, math::random_state &random);

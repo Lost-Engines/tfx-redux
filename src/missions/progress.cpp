@@ -44,6 +44,11 @@ void progress::reset() {
   status = session_status::normal;
 }
 
+void progress::advance_target_cursor() {
+  target_cursor = word(target_cursor + 1);
+  if(target_cursor >= static_cast<int>(reported.size())) target_cursor = 0;
+}
+
 void progress::begin_contact_explosion() {
   // Native 0x7150c has already selected camera 27 and kapow before 0x7d270.
   player_ejected = true;
@@ -184,8 +189,7 @@ std::vector<progress_event> progress::begin_frame(progress_context const &contex
       });
     }
     if(initialisation.targets[index].time_limit != -1) remaining_timer = initialisation.targets[index].time_limit;
-    target_cursor = word(target_cursor + 1);
-    if(target_cursor >= static_cast<int>(reported.size())) target_cursor = 0;
+    advance_target_cursor();
   }
   if(context.airspace) {
     auto boundary{*context.airspace};

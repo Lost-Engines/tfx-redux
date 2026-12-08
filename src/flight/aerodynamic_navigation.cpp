@@ -28,9 +28,9 @@ void update_bearing(aerodynamic_navigation &state, aerodynamic_autopilot_targets
 }
 } // anonymous namespace
 
-bool select_player_route(aerodynamic_navigation &state, std::span<vec2<uint8_t> const> const cells, player_route_action const action) {
-  if(cells.size() > static_cast<unsigned int>(std::numeric_limits<int16_t>::max())) throw std::invalid_argument{"player route exceeds the original signed-word count"};
-  int16_t index{state.route_index};
+bool select_player_waypoint(int16_t &route_index, std::size_t const count, player_route_action const action) {
+  if(count > static_cast<unsigned int>(std::numeric_limits<int16_t>::max())) throw std::invalid_argument{"player route exceeds the original signed-word count"};
+  int16_t index{route_index};
   switch(action) {
   case player_route_action::previous:
     index = math::signed_word(static_cast<uint16_t>(index - 1));
@@ -42,14 +42,19 @@ bool select_player_route(aerodynamic_navigation &state, std::span<vec2<uint8_t> 
     index = 1;
     break;
   case player_route_action::last:
-    index = static_cast<int16_t>(cells.size());
+    index = static_cast<int16_t>(count);
     break;
   case player_route_action::current:
     break;
   }
-  if(index < 1 || static_cast<unsigned int>(index) > cells.size()) return false;
-  auto const &cell{cells[static_cast<unsigned int>(index - 1)]};
-  state.route_index = index;
+  if(index < 1 || static_cast<unsigned int>(index) > count) return false;
+  route_index = index;
+  return true;
+}
+
+bool select_player_route(aerodynamic_navigation &state, std::span<vec2<uint8_t> const> const cells, player_route_action const action) {
+  if(!select_player_waypoint(state.route_index, cells.size(), action)) return false;
+  auto const &cell{cells[static_cast<unsigned int>(state.route_index - 1)]};
   state.target_position.x = cell.x * map_cell_width + map_cell_centre;
   state.target_position.z = cell.y * map_cell_width + map_cell_centre;
   return true;

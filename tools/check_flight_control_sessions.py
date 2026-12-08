@@ -68,6 +68,20 @@ CASES = {
         {'frame': 73, 'event': 'f1'},
     ]),
     'autopilot': (501, 'realistic', 64, AUTOPILOT_INPUTS),
+    # Three route points and two ground targets. Start on the runway so
+    # arrival at a waypoint cannot advance the index during these key presses.
+    'waypoint-keys': (821, 'military-spec', 18, [
+        {'frame': 2, 'event': 'control'},
+        *({'frame': frame, 'held': ['control']} for frame in range(4, 16, 2)),
+        {'frame': 3, 'event': 'n', 'held': ['control', 'n']},
+        {'frame': 5, 'event': 'n', 'held': ['control', 'n']},
+        {'frame': 7, 'event': 'n', 'held': ['control', 'shift', 'n']},
+        {'frame': 9, 'event': 'n', 'held': ['control', 'right-shift', 'n']},
+        {'frame': 11, 'event': 'n', 'held': ['control', 'shift', 'n']},
+        {'frame': 13, 'event': 'n', 'held': ['control', 'alt', 'n']},
+        {'frame': 15, 'event': 'n', 'held': ['control', 'n']},
+        {'frame': 17, 'event': 'n'},
+    ]),
     'air-brake': (501, 'arcade', 16, [{'frame': frame, 'event': 'b'} for frame in (1, 3, 5, 9, 13)]),
     'mouse': (501, 'arcade', 32, [
         *({'frame': frame, 'mouse': [4, -2]} for frame in range(3, 13)),
@@ -133,6 +147,10 @@ def main():
             assert snapshots[33]['autopilot_targets'][0] == 0, 'autopilot never disengaged'
             assert {snapshot['autopilot_targets'][1] for snapshot in snapshots} >= {0, 1, 2, 3}, 'not all ordinary modes were selected'
             assert snapshots[3]['display_selection'][0] == 8, 'engagement did not select the controls MFD'
+        elif args.case == 'waypoint-keys':
+            samples = [snapshots[frame] for frame in (1, 3, 5, 7, 9, 11, 13, 15, 17)]
+            assert [s['selected_waypoint'] for s in samples] == [2, 3, 3, 2, 1, 1, 2, 3, 3]
+            assert [s['mission_progress']['target_cursor'] for s in samples] == [0, 1, 0, 0, 0, 0, 1, 0, 1]
         elif args.case == 'air-brake':
             assert snapshots[1]['air_brake'][0] != 0 and snapshots[3]['air_brake'][0] == 0, 'airbrake did not deploy and retract'
         elif args.case == 'mouse':

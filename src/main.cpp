@@ -179,6 +179,7 @@ auto main(int const argc, char const *const argv[])->int try {
                  "Shift+N toggles infrared night vision; Y/U adjust HUD brightness; apostrophe opens/closes the refuelling hookup.\n"
                  "I or backslash toggles ILS; Alt+L requests automatic landing.\n"
                  "A toggles autopilot; 7/8/9/0 choose waypoint/heading/track/speed hold; arrows adjust targets.\n"
+                 "Ctrl+N selects the next waypoint and Ctrl+Shift+N selects the previous one.\n"
                  "5 toggles stick pressure; 6 selects cruise speed; Tab toggles recovery.\n"
                  "Page Up/Down or keypad 9/3 raise and lower the cockpit.\n"
                  "Right Shift+arrows turn the view; +Home/End change distance; +Page Up/Down roll supported views.\n"

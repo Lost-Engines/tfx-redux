@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include "flight/aerodynamic_guidance.h"
@@ -32,6 +33,9 @@ struct aerodynamic_navigation_context {
   std::span<vec2<uint8_t> const> route_cells{};
   std::optional<aerodynamic_follow_target> followed_aircraft{};
 };
+
+// The N key changes the retained index. Guidance reads the selected cell on its next update.
+bool select_player_waypoint(int16_t &route_index, std::size_t count, player_route_action action);
 
 // Native 0x751a4: select a packed-map-cell centre without changing target height.
 bool select_player_route(aerodynamic_navigation &state, std::span<vec2<uint8_t> const> cells, player_route_action action);

@@ -384,6 +384,7 @@ class FrameReturn(gdb.FinishBreakpoint):
   # These original globals belong to ordinary route guidance too. Observe
   # their canonical owner, rather than the inactive approach's cached copy.
   print('CPP_AUTOMATIC_LANDING '+json.dumps([int(landing['phase']),*[int(navigation[field][axis])for field in ('target_position','player_position')for axis in ('x','y','z')],*[struct.unpack('<Q',struct.pack('<d',float(value)))[0]for value in (navigation['route_distance'],physical['autopilot']['guidance']['heading_error'])],int(landing['approach']['flaring'])]))
+  print('CPP_SELECTED_WAYPOINT '+str(int(navigation['route_index'])))
   targets=physical['manual']['controls']['autopilot']
   print('CPP_AUTOPILOT_TARGETS '+json.dumps([int(targets[field])for field in ('enabled','mode','heading')]+[struct.unpack('<Q',struct.pack('<d',float(targets[field])))[0]for field in ('down_metres','metres_per_second')]))
   damage=gdb.parse_and_eval('$damage').dereference()
